@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridfinity Drawer Planner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.5' fill='%232f7de1'/%3E%3Crect x='9' y='1' width='6' height='6' rx='1.5' fill='%2394a3b8'/%3E%3Crect x='1' y='9' width='14' height='6' rx='1.5' fill='%232f7de1'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span>Gridfinity Drawer Planner</div>
+  <div class="totals" id="totals"></div>
+  <div class="spacer"></div>
+  <button class="btn ghost" data-act="undo" title="Undo (Ctrl+Z)">↶</button>
+  <button class="btn ghost" data-act="redo" title="Redo (Ctrl+Y)">↷</button>
+  <button class="btn" data-act="share">Share</button>
+  <button class="btn" data-act="export">Export</button>
+  <button class="btn" data-act="import">Import</button>
+  <button class="btn" data-act="feedback" title="Send an idea or a bug">Feedback</button>
+  <button class="btn ghost" data-act="settings" title="Settings">⚙</button>
+  <button class="btn ghost" data-act="help" title="Help">?</button>
+  <span class="saved" id="saved"></span>
+</header>
+<div class="layout">
+  <aside class="left" id="left"></aside>
+  <main class="main" id="main"></main>
+  <aside class="right" id="right"></aside>
+</div>
+<div id="modal-root"></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="file-plan" accept=".json,application/json" hidden>
+<input type="file" id="file-model" accept=".stl,.3mf" multiple hidden>
+<script src="importers.js"></script>
+<script src="scene3d.js"></script>
+<script src="meshviews.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
