@@ -376,3 +376,24 @@ body.dropping::after { content: "Drop STL / 3MF to import, or a .json plan"; pos
 
 .fb-kind { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
 #fb-body { width: 100%; resize: vertical; font: inherit; }
+
+/* R05 print library */
+.dialog:has(.lib-head) { width:min(620px,100%); }
+.lib-head,.lib-row,.kit-box {display:flex;gap:9px;align-items:center}
+.lib-head {justify-content:space-between;padding:14px;background:var(--accent-soft);border-radius:10px}
+.lib-head b {font-size:16px}
+.lib-head p,.lib-foot,.lib-note,.kit-box small {font-size:12px;color:var(--text-2)}
+.lib-head span {font-size:12px;font-weight:650;color:var(--ok)}
+.lib-grid {display:grid;grid-template-columns:1fr 1.2fr;gap:16px;align-items:center}
+.lib-grid .field {margin-bottom:8px}
+#tile-view,#key-view {display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;height:178px}
+.lib-grid svg {width:90%;height:152px;color:var(--accent)}
+.lib-row {padding:9px 0;border-top:1px solid var(--border)}
+.lib-row>:first-child {flex:1}
+.d-body .lib-note {margin:10px 0;padding:9px;border-left:3px solid var(--accent);background:var(--surface-2)}
+.lib-foot {padding-top:9px;border-top:1px solid var(--border)}
+#lib-status {font-size:12px;color:var(--text);overflow-wrap:anywhere}
+#lib-status:empty {display:none}
+.kit-box {flex-direction:column;align-items:stretch;margin:10px 0;padding:10px;background:var(--surface-2);border-radius:9px}
+.kit-box .lib-row {padding:0;border:0}
+@media(max-width:510px){.lib-grid{grid-template-columns:1fr}#tile-view,#key-view,.lib-grid svg{height:92px}.lib-head span{display:none}}

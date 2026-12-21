@@ -726,6 +726,18 @@
     return s + '</svg>';
   }
 
+  function keyProgress(dr, plates) {
+    const id = R05.rev + '-' + plates.map(p=>p.key).join('|');
+    const qty = R05.layout(plates).qty;
+    return {id,qty,done:Math.min(qty,Math.max(0,parseInt(dr.keyCounts?.[id],10)||0))};
+  }
+  function printTools(dr){
+    if(dr.placeholder || dr.fromSpec || S().grid!==42) return '<p class="small muted">Use measured dimensions and a 42 mm grid for drawer kits.</p>';
+    const {qty,done}=keyProgress(dr,platesOf(dr));
+    return '<div class="kit-box"><button class="btn primary" data-act="drawer-kit">Drawer kit · R05</button>' +
+      (qty?'<div class="lib-row"><span>Keys · '+done+' / '+qty+'</span><button class="btn small" data-act="key-minus"'+(!done?' disabled':'')+'>−1</button><button class="btn small" data-act="key-plus"'+(done>=qty?' disabled':'')+'>+1 printed</button></div>':'')+
+      '<small>Keys tracked separately from parts above.</small></div>';
+  }
   function listPanel() {
     const tb = curTb(), dr = curDr();
     const scope = ui.listScope === 'drawer' && !(ui.view === 'drawer' && dr) ? 'toolbox' : ui.listScope;
@@ -739,6 +751,7 @@
     const c = countOf(all);
     h += '<div class="list-total">' + (c.total ? (c.left ? '<span class="big-num">' + c.left + '</span> left to print <span class="muted">of ' + c.total + '</span>' : '<span class="big-num ok">✓</span> Everything here is printed') : '<span class="muted">Nothing planned here yet.</span>') + '</div>';
     if (c.total) h += progress(c, 'wide');
+    if(scope==='drawer' && dr) h += printTools(dr);
     // Groups: what to print, summed across scope
     const groups = new Map();
     drawers.forEach(([t2, d2]) => itemsOf(d2).forEach(it => {
@@ -756,6 +769,7 @@
           '<span class="g-count">' + (gc.left ? '<b>' + gc.left + '</b> to print' : '✓') + ' <span class="muted">/ ' + gc.total + '</span></span>' +
           (gc.left ? '<button class="btn small" data-act="group-plus" data-g="' + esc(key) + '" title="Mark one more as printed">+1 printed</button>' : '') + '</div>';
         if (open) {
+          if (gr.kind==='plate' && S().grid===42) h+='<button class="btn small" data-act="models" data-size="'+esc(key.slice(6))+'">Tile files</button>';
           h += '<ul class="g-items">';
           gr.items.forEach(it => {
             const where = (scope === 'drawer' ? '' : (scope === 'all' ? it.tb.name + ' › ' : '') + it.dr.name);
@@ -1310,6 +1324,19 @@
     switch (act) {
       case 'undo': return undo();
       case 'redo': return redo();
+      case 'models': case 'drawer-kit': {
+        const active = ui.view==='drawer' ? dr : null;
+        const plates=active ? platesOf(active) : [];
+        const [w,d]=(el.dataset.size||'').split('x').map(Number);
+        const selected=w&&d ? {w,d} : plates.find(p=>ui.sel?.type==='plate' && p.key===ui.sel.key);
+        return modelLibrary({modal,esc,dr:active,settings:S(),plates,selected,
+          track:active?keyProgress(active,plates):null,drawerMode:act==='drawer-kit'});
+      }
+      case 'key-plus': case 'key-minus': {
+        if(!dr)return;
+        const {id,qty,done}=keyProgress(dr,platesOf(dr));
+        return change(()=>{dr.keyCounts={...dr.keyCounts,[id]:clamp(done+(act==='key-plus'?1:-1),0,qty)};});
+      }
       case 'export': return downloadJson();
       case 'import': $('#file-plan').value = ''; return $('#file-plan').click();
       case 'share': return shareDialog();
