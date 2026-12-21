@@ -9,6 +9,20 @@ require('../models/R05/profiles.js');require('../models/R05/keys.js');require('.
  }
  }
  const assert=require('node:assert/strict');
+ assert.equal(R05.capacity(6,5),1);
+ assert.equal(R05.capacity(5,6,true),9);
+ assert.equal(R05.capacity(6,6,true),1);
+ assert.equal(R05.capacity(5,4),10);
+ assert.equal(R05.keyLimit('PETG'),134);
+ await assert.rejects(R05.stack(6,5,10));
+ const center=fflate.unzipSync(await R05.stack(6,5,9));
+ const cfg=JSON.parse(fflate.strFromU8(center['Metadata/project_settings.config']));
+ assert.equal(cfg.bottom_shell_layers,'205');
+ assert.equal(cfg.top_shell_layers,'205');
+ assert.deepEqual(cfg.filament_tower_interface_pre_extrusion_dist,['1','1','1']);
+ const meta=fflate.strFromU8(center['Metadata/model_settings.config']);
+ assert.equal(meta.match(/PETG separator/g).length,8);
+ assert.equal(meta.match(/PLA tile/g).length,9);
  const plates=[5,4,4].flatMap((d,i)=>Array.from({length:5},(_,j)=>({w:5,d,x:j*5,y:[0,5,9][i],n:i*5+j+1,printed:i===0})));
  const l=R05.layout(plates);
  assert.equal(l.qty,80);assert.equal(l.seams.length,22);

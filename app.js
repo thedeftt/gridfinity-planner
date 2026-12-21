@@ -1329,7 +1329,11 @@
         const plates=active ? platesOf(active) : [];
         const [w,d]=(el.dataset.size||'').split('x').map(Number);
         const selected=w&&d ? {w,d} : plates.find(p=>ui.sel?.type==='plate' && p.key===ui.sel.key);
-        return modelLibrary({modal,esc,dr:active,settings:S(),plates,selected,
+        const measured=S().grid===42?plan.toolboxes.flatMap(box=>box.drawers.filter(d=>!d.placeholder&&!d.fromSpec).map(d=>{
+          const list=platesOf(d);
+          return {name:box.name+' / '+d.name,layout:R05.layout(list),done:keyProgress(d,list).done};
+        })).filter(row=>row.layout.groups.length):[];
+        return modelLibrary({modal,esc,measured,dr:active,settings:S(),plates,selected,
           track:active?keyProgress(active,plates):null,drawerMode:act==='drawer-kit'});
       }
       case 'key-plus': case 'key-minus': {

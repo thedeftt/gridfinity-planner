@@ -77,7 +77,7 @@ globalThis.R05 = (() => {
     }
     return {groups:[...groups.values()],seams,qty:seams.reduce((a,s)=>a+s.qty,0)};
   }
-  function project(objects,mat,stack,tx=185) {
+  function project(objects,mat,stack,tx=185,center=false) {
     const profile=R05profiles[mat==='TPU'?'Mo-TPU':'Solid'];
     const s=structuredClone(profile.settings);
     const fil=mat==='TPU'?1:mat==='PETG'?2:3;
@@ -85,6 +85,14 @@ globalThis.R05 = (() => {
     Object.assign(s,{enable_prime_tower:stack?'1':'0',wipe_tower_x:[String(tx)],wipe_tower_y:[tx===140?'222':'145'],
       prime_tower_width:'30',prime_tower_brim_width:'2',interface_shells:'1',
       bottom_shell_layers:'67',top_shell_layers:'67',enable_support:'0',brim_type:'no_brim'});
+    const shells=Math.max(67,23*Math.ceil(objects[0].parts.length/2)-2);
+    s.bottom_shell_layers=s.top_shell_layers=String(shells);
+    const lead='filament_tower_interface_pre_extrusion_dist';
+    if(center){
+      Object.assign(s,{brim_width:'5',independent_support_layer_height:'0',initial_layer_infill_speed:Array(6).fill('105'),initial_layer_speed:Array(6).fill('50'),interface_shells:'0',overhang_fan_speed:['30','30','100'],prime_tower_brim_width:'0',wipe_tower_x:['111.95'],wipe_tower_y:['90.49'],wall_generator:'classic',[lead]:Array(3).fill('1')});
+      s.different_settings_to_system[0]+=';prime_tower_brim_width;prime_tower_width;enable_prime_tower';
+      for(const i of [1,2,3])s.different_settings_to_system[i]=[s.different_settings_to_system[i],lead].filter(Boolean).join(';');
+    }
     if(mat!=='tile') s.elefant_foot_compensation='0';
     const meta=(k,v)=>'<metadata key="'+k+'" value="'+v+'"/>';
     let model='<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" unit="millimeter" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"><metadata name="Application">BambuStudio-02.09.02.65</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>';
@@ -93,7 +101,7 @@ globalThis.R05 = (() => {
     objects.forEach(({label,x,y,parts},i)=>{
       const h=1000+i;
       let comp='';
-      cfg+='<object id="'+h+'">'+meta('name',label)+meta('extruder',fil)+meta('bottom_shell_layers',67)+meta('top_shell_layers',67);
+      cfg+='<object id="'+h+'">'+meta('name',label)+meta('extruder',fil)+meta('bottom_shell_layers',shells)+meta('top_shell_layers',shells);
       for(const {mesh:{v,f},z=0,sign=1,name,tool=fil} of parts) {
         id++;
         const lines=['<object id="'+id+'" type="model"><mesh><vertices>'];
@@ -117,47 +125,73 @@ globalThis.R05 = (() => {
       'Metadata/project_settings.config':text(JSON.stringify(s))
     };
     for(const [k,v] of Object.entries(profile.extra))files[k]=text(v);
+    if(center){
+      const k='Metadata/filament_settings_1.config';
+      files[k]=text(JSON.stringify({...JSON.parse(profile.extra[k]),[lead]:['1']}));
+    }
     return zip(files);
   }
   async function stack(w,d,count) {
     check(w,d);
-    if(![1,2,3].includes(count)||count>1&&!canStack(w,d)) throw Error('Use a single tile for this size.');
+    if(!Number.isInteger(count)||count<1||count>capacity(w,d,true))throw Error('Unsupported stack height for this tile.');
     if(count>1 && w>d) [w,d]=[d,w];
-    const base=await tile(w,d),parts=[{mesh:base,name:'PLA tile 1'}];
-    if(count>=2)parts.push({mesh:await tile(w,d,1),name:'PETG rim',z:4.2,tool:2},{mesh:base,name:'PLA tile 2 inverted',z:8.8,sign:-1});
-    if(count===3)parts.push({mesh:await tile(w,d,2),name:'PETG foot',z:8.8,tool:2},{mesh:base,name:'PLA tile 3',z:9.2});
-    return project([{label:rev+' '+w+'x'+d+' solid x'+count,x:count===1?128:w===5?137:108,y:count>1&&w===5&&d===5?109:128,parts}],'tile',count>1,w===5?140:219);
+    const center=count>1 && internal(w,d);
+    const base=await tile(w,d),parts=[];
+    const rim=count>1 && await tile(w,d,1),foot=count>2 && await tile(w,d,2);
+    for(let i=0;i<count;i++){
+      const z=i*4.6;
+      if(i)parts.push({mesh:i%2?rim:foot,z:z-.4,tool:2,name:'PETG separator '+i});
+      parts.push({mesh:base,z:z+(i%2?4.2:0),sign:i%2?-1:1,name:'PLA tile '+(i+1)});
+    }
+    return project([{label:rev+' '+w+'x'+d+' solid x'+count+(center?' CENTER experimental':''),x:count===1||center?128:w===5?137:108,y:count>1&&w===5&&d===5?109:128,parts}],'tile',count>1,w===5?140:219,center);
   }
   function keys(mat,list){
-    if(!list.length||list.length>100) throw Error('Use 1–100 keys per plate.');
-    const cols=Math.min(10,list.length), rows=Math.ceil(list.length/cols);
+    if(!list.length||list.length>keyLimit(mat)) throw Error('Too many keys for this plate.');
+    const dense=list.length>100, spacing=dense?19.6:23, cols=Math.min(dense?12:10,list.length), rows=Math.ceil(list.length/cols);
     return project(list.map((k,i)=>{
       const label=mat+' '+('ABC'[k])+' '+fit[mat][k].toFixed(2)+' mm';
-      return {label,x:128+(i%cols-(cols-1)/2)*23,y:128+(Math.floor(i/cols)-(rows-1)/2)*23,parts:[{name:label,mesh:keyMesh(mat,k)}]};
+      return {label,x:128+(i%cols-(cols-1)/2)*spacing,y:128+(Math.floor(i/cols)-(rows-1)/2)*spacing,parts:[{name:label,mesh:keyMesh(mat,k)}]};
     }),mat,false);
   }
+  const internal=(w,d)=>w*d===30;
+  const keyLimit=mat=>mat==='PETG'?134:100;
+  const capacity=(w,d,allow=false)=>internal(w,d)&&allow?9:canStack(w,d)?10:1;
+  function combine(drawers){
+    const groups=new Map();
+    let qty=0,done=0;
+    for(const row of drawers){
+      qty+=row.layout.qty;done+=row.done;
+      for(const g of row.layout.groups){
+        const w=Math.max(g.w,g.d),d=Math.min(g.w,g.d),id=w+'x'+d;
+        if(!groups.has(id))groups.set(id,{w,d,total:0,left:0});
+        const item=groups.get(id);item.total+=g.total;item.left+=g.left;
+      }
+    }
+    return {groups:[...groups.values()],qty,done,seams:[],drawers};
+  }
   function canStack(w,d){return Math.min(w,d)<=4 || (w===5 && d===5);}
-  async function kit(layout,max,mat,index,left=false,done=0) {
+  async function kit(layout,max,mat,index,left=false,done=0,allow=false) {
     const files={}, counts=new Map(), letter='ABC'[index];
     const lines=['R05   /   Baseplate and connector kit','42 mm pitch. Tile height 4.2 mm. Print at 100% scale.',
       'Open each 3MF as a project in Bambu Studio for X2D 0.4 mm and slice it.',
       'Use the STL files instead for other printers. Each STL is one part.',
       'Stack: PLA main, PETG auxiliary. Two 0.2 mm PETG layers per separator.',
-      'Check Preview for zero sparse infill. Solid PLA at 21/24 and 44/47 on triples.',
+      'Check Preview for zero sparse infill. Check solid PLA at layers 21/24, then every 23 layers at each joint.',
       'Allow to cool, peel separators, then install keys from underneath.',
       'Flat key face toward drawer floor. Flared arms go across the seam.',
       'Keys: '+mat+' '+letter+' / '+fit[mat][index].toFixed(2)+' mm '+(mat==='TPU'?'interference per side. Use external 95A feed.':'clearance per side.'),
       '',left?'REMAINING ONLY':'FULL GRID'];
-    if(![1,2,3].includes(max))throw Error('Invalid stack count');
+    if(!Number.isInteger(max)||max<1||max>10)throw Error('Invalid stack count');
     for(const {w,d,total,left:remaining} of layout.groups){
       let qty=left?remaining:total;
       if(!qty)continue;
       const name=rev+'-'+w+'x'+d;
       lines.push(qty+' x '+name);
       files['STL/'+name+'.stl']=stl(await tile(w,d));
-      const capacity=canStack(w,d)?max:1;
+      const cap=Math.min(max,capacity(w,d,allow));
+      if(internal(w,d)&&cap>1&&qty>1)lines.push('Experimental internal prime tower. Check clearance in Preview. Test separation before a long run.');
       while(qty>0){
-        const size=Math.min(qty,capacity), path=name+'-SOLID-'+size+'up.3mf';
+        const size=Math.min(qty,cap), path=name+(internal(w,d)&&size>1?'-CENTER-EXPERIMENTAL':'')+'-SOLID-'+size+'up.3mf';
         if(!counts.has(path))files['X2D/'+path]=await stack(w,d,size);
         counts.set(path,1+(counts.get(path)||0));qty-=size;
       }
@@ -168,17 +202,21 @@ globalThis.R05 = (() => {
       lines.push(qty+' x '+name);
       files['STL/'+name+'.stl']=key(mat,index);
       while(qty>0){
-        const size=Math.min(qty,100), path=name+'-'+size+'pcs.3mf';
+        const size=Math.min(qty,keyLimit(mat)), path=name+'-'+size+'pcs.3mf';
         if(!counts.has(path))files['X2D/'+path]=keys(mat,Array(size).fill(index));
         counts.set(path,1+(counts.get(path)||0));qty-=size;
       }
     }
     lines.push('','PRINT EACH X2D PROJECT THIS MANY TIMES');
     for(const [path,amount] of counts)lines.push(amount+' x '+path);
-    lines.push('','SEAM MAP / full grid, P numbers match planner');
+    if(layout.drawers)for(const row of layout.drawers){
+      lines.push('',row.name,...row.layout.groups.map(g=>(left?g.left:g.total)+' x '+g.w+'x'+g.d), (row.layout.qty-(left?row.done:0))+' keys');
+      for(const e of row.layout.seams)lines.push('P'+e.a+' to P'+e.b+'   '+e.qty+' keys');
+    }
+    else lines.push('','SEAM MAP / full grid, P numbers match planner');
     for(const s of layout.seams)lines.push('P'+s.a+' to P'+s.b+'   '+(s.qty?s.qty+' keys':'no pocket on one-cell edge'));
     files['START HERE.txt']=text(lines.join('\r\n'));
     return zip(files);
   }
-  return {canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
+  return {internal,keyLimit,capacity,combine,canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
 })();

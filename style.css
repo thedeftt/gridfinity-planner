@@ -397,3 +397,8 @@ body.dropping::after { content: "Drop STL / 3MF to import, or a .json plan"; pos
 .kit-box {flex-direction:column;align-items:stretch;margin:10px 0;padding:10px;background:var(--surface-2);border-radius:9px}
 .kit-box .lib-row {padding:0;border:0}
 @media(max-width:510px){.lib-grid{grid-template-columns:1fr}#tile-view,#key-view,.lib-grid svg{height:92px}.lib-head span{display:none}}
+.dialog:has(.lib-head) {max-height:calc(100dvh - 40px);min-width:0}
+.d-body:has(.lib-head) {min-height:0}
+.d-body:has(.lib-head)>* {flex-shrink:0}
+.lib-tabs {flex-wrap:wrap}
+#center-label input {width:auto}
