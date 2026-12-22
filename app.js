@@ -443,7 +443,7 @@
     scene = window.GF3D.mount(stage, sceneModel(tb), {
       cam: ui.cam,
       open: ui.open,
-      overlay: '<div class="stage-hint">Click: open/close · double-click: edit top-down · drag: turn · right-drag: pan · scroll: zoom · ' +
+      overlay: '<div class="stage-hint">Click a drawer face: open/close · click inside: fly in and edit · drag: turn · right-drag: pan · scroll: zoom · ' +
         '<button class="link" data-act="close-drawers">close all</button> · <button class="link" data-act="reset-cam">reset view</button></div>',
       onDrawer: id => diveInto(tb, id),
       onToggle: (id, open) => { ui.open = ui.open.filter(x => x !== id); if (open) ui.open.push(id); persistUi(); },
@@ -1461,7 +1461,7 @@
   }
   function helpDialog() {
     modal('How it works', '<ol class="help">' +
-      '<li><b>Your toolbox in 3D.</b> Click a drawer to slide it open or shut — open as many as you like and look around. Drag to turn, right-drag (or Shift+drag) to pan, scroll to zoom toward the mouse. <b>Double-click</b> a drawer (or click its card below) to fly down into it and edit the layout. <b>Toolbox size &amp; colour</b> sets the outside size (or leave it on auto).</li>' +
+      '<li><b>Your toolbox in 3D.</b> Click the face of a drawer to slide it open or shut — open as many as you like and look around. Drag to turn, right-drag (or Shift+drag) to pan, scroll to zoom toward the mouse. <b>Click inside</b> an open drawer (or click its card below) to fly down into it and edit the layout. <b>Toolbox size &amp; colour</b> sets the outside size (or leave it on auto).</li>' +
       '<li><b>Drawers.</b> Or pick a drawer on the left. Blue <b>spec</b> badge = size from the product listing, orange <b>size?</b> = estimate. Measure the inside, hit <b>Enter measurements</b> (mm or inches) and the badge goes away.</li>' +
       '<li><b>Grid + baseplates.</b> The drawer fills with 42 mm cells. Baseplates are split automatically so each piece fits your printer bed (dashed outlines, P1, P2…). Leftover space is hatched — that is where spacers go. The <b>Spacers</b> row makes strips to fill it: <b>All around</b> centers the tiles, <b>2 sides</b> pushes them into the back-left corner.</li>' +
       '<li><b>Place bins.</b> On the right, pick a size (and height) or one of your own parts, then click in the grid. Keep clicking to place more. <b>R</b> rotates, <b>Esc</b> stops. <b>Fill gaps</b> fills every empty spot with the selected size.</li>' +

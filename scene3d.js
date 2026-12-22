@@ -190,18 +190,16 @@
     }, { passive: false });
     stage.addEventListener('click', ev => {
       if (moved) { moved = false; ev.stopPropagation(); return; }
-      if (ev.detail > 1) return; // second click of a double-click
+      if (ev.detail > 1) return; // a double-click counts as one click
       const d = ev.target.closest('.d3');
       if (!d) return;
+      // the face opens and shuts the drawer; anywhere inside an open one flies in
+      if (d.classList.contains('open') && !ev.target.closest('.dfront, .handle')) { if (opts.onDrawer) opts.onDrawer(d.dataset.dr); return; }
       const open = !d.classList.contains('open');
       d.classList.remove('instant');
       d.classList.toggle('open', open);
       if (opts.onToggle) opts.onToggle(d.dataset.dr, open);
     }, true);
-    stage.addEventListener('dblclick', ev => {
-      const d = ev.target.closest('.d3');
-      if (d && opts.onDrawer) opts.onDrawer(d.dataset.dr);
-    });
 
     return {
       home, diveTransform, world,

@@ -11,9 +11,9 @@ After changing any file, run `node tools/stamp.cjs` before pushing. It updates t
 browsers use that to load the new files.
 
 ## How it works
-- **3D toolbox**: each toolbox is drawn as a cabinet. Click a drawer to slide it open/shut (any number
+- **3D toolbox**: each toolbox is drawn as a cabinet. Click a drawer's face to slide it open/shut (any number
   open at once). Drag to turn, right-drag or Shift+drag to pan, scroll to zoom toward the mouse.
-  **Double-click** a drawer (or click its card) → the camera flies down into it, landing in the grid editor;
+  **Click inside** an open drawer (or click its card) → the camera flies down into it, landing in the grid editor;
   **‹ Toolbox** flies back out and leaves that drawer open. **Toolbox size & colour** sets the outside W × D × H (or auto from the
   drawers). A drawer can sit next to the one above ("same row") for side-by-side drawers.
 - **Toolboxes → drawers** on the left. New drawers have a placeholder size (orange "size?" badge) —
