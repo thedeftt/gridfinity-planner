@@ -34,7 +34,7 @@
 
   /**
    * model: { W, D, H, wall, topT, base, frontT, color, drawers: [{ id, name, sub, x, y, w, h,
-   *          tray: { x0, w, h, d }, grid: { ox, oz, g, cols, rows }, bins: [{ x, z, w, d, h, color, label, printed, tall }] }] }
+   *          tray: { x0, w, h, d }, grid: { ox, oz, g, gz, cols, rows }, floor (svg of printed tiles), done (0-1 or null), bins: [{ x, z, w, d, h, color, label, printed, tall }] }] }
    */
   function mount(stage, model, opts) {
     opts = opts || {};
@@ -96,15 +96,16 @@
       // front panel with handle + label
       const fh = S(dr.h), fw = S(dr.w);
       const fs = Math.max(7, Math.min(13, fh * 0.26, fw / ((dr.name.length + dr.sub.length + 3) * 0.62)));
-      const label = '<div class="dlabel" style="font-size:' + f2(fs) + 'px"><b>' + esc(dr.name) + '</b><span>' + esc(dr.sub) + '</span></div>';
+      const label = '<div class="dlabel" style="font-size:' + f2(fs) + 'px"><b>' + esc(dr.name) + '</b><span>' + esc(dr.sub) + '</span></div>' +
+        (dr.done === null ? '' : '<i class="dmeter"><i style="width:' + f2(dr.done * 100) + '%"></i></i>');
       g += cub(0, 0, S(D - frontT), fw, fh, S(frontT), 'dfront', '', 'tblrf', { front: label });
       // full-width bar pull near the top edge, like the real cabinets
       const hw = fw * 0.9, hh = Math.max(2.5, Math.min(S(14), fh * 0.14));
       g += cub((fw - hw) / 2, Math.max(S(5), fh * 0.1), S(D), hw, hh, S(10), 'handle', '', 'tblrf');
       // tray
       const tx = S(t.x0), tw = S(t.w), th = Math.min(S(t.h), fh - S(8)), td = S(t.d);
-      const gpx = S(dr.grid.g);
-      const floorInner = '<div class="gridfloor" style="left:' + f2(S(dr.grid.ox)) + 'px;top:' + f2(S(dr.grid.oz)) + 'px;width:' + f2(gpx * dr.grid.cols) + 'px;height:' + f2(gpx * dr.grid.rows) + 'px;background-size:' + f2(gpx) + 'px ' + f2(gpx) + 'px"></div>';
+      const gpx = S(dr.grid.g), gpz = S(dr.grid.gz);
+      const floorInner = '<div class="gridfloor" style="left:' + f2(S(dr.grid.ox)) + 'px;top:' + f2(S(dr.grid.oz)) + 'px;width:' + f2(gpx * dr.grid.cols) + 'px;height:' + f2(gpz * dr.grid.rows) + 'px;background-size:' + f2(gpx) + 'px ' + f2(gpz) + 'px"></div>' + (dr.floor || '');
       g += hplane(tx, floorY, zb, tw, td, 'tfloor', '', floorInner);
       g += vplaneX(tx, floorY - th, zb, td, th, 'twall');
       g += vplaneX(tx + tw, floorY - th, zb, td, th, 'twall');

@@ -449,3 +449,8 @@ body.dropping::after { content: "Drop STL / 3MF to import, or a .json plan"; pos
 .key-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
 .key-line.done { opacity: .7; }
 .badge.ok { background: color-mix(in srgb, var(--ok), transparent 80%); color: var(--ok); }
+.printed3 { position: absolute; inset: 0; width: 100%; height: 100%; }
+.printed-shapes { fill: #35c47f; fill-rule: evenodd; stroke: #35c47f; stroke-width: 3; }
+.mini .printed-shapes { stroke-width: 5; }
+.dmeter { position: absolute; left: 5%; right: 5%; bottom: 7%; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.dmeter i { display: block; height: 100%; background: #35c47f; }

@@ -229,6 +229,17 @@
     const fit = Math.min(1, (b.rot ? d : w) * g / mv.size[0], (b.rot ? w : d) * g / mv.size[1]);
     return { urls: mv.urls, sx: mv.size[0] * k * fit, sy: mv.size[1] * k * fit, sz: mv.size[2] * fit, rot: !!b.rot };
   }
+  function printedShapes(dr) { // printed tiles and spacers for the small and 3D views, in drawer mm
+    const G = gridOf(dr);
+    let s = platesOf(dr).filter(p => p.printed).map(p => '<path d="' + webPath(G.ox + p.x * G.g, G.oy + p.y * G.g, p.w, p.d, G.g) + '"/>').join('');
+    const sp = r05ok() ? spacersOf(dr) : null;
+    if (sp && sp.printed) s += sp.strips.map(p => '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.d + '"/>').join('');
+    return s && '<g class="printed-shapes">' + s + '</g>';
+  }
+  function printedFloor(dr) {
+    const s = printedShapes(dr);
+    return s && '<svg class="printed3" viewBox="0 0 ' + dr.w + ' ' + dr.d + '" preserveAspectRatio="none">' + s + '</svg>';
+  }
   function sceneModel(tb) {
     const o = outerOf(tb), { wall, topT, base, frontT, gap, casterH } = shellOf(tb);
     const rows = rowsOf(tb);
@@ -251,7 +262,8 @@
           sub: dr.placeholder ? 'size?' : (c.total ? (c.left ? c.left + ' to print' : 'all printed ✓') : G.cols + '×' + G.rows + ' grid'),
           x, y, w: fw, h: fh,
           tray: { x0: (fw - tw) / 2, w: tw, h: th, d: td },
-          grid: { ox: G.ox * kx, oz: G.oy * kz, g: G.g * Math.min(kx, kz), cols: G.cols, rows: G.rows },
+          grid: { ox: G.ox * kx, oz: G.oy * kz, g: G.g * kx, gz: G.g * kz, cols: G.cols, rows: G.rows },
+          floor: printedFloor(dr), done: c.total ? c.done / c.total : null,
           bins: dr.bins.map(b => {
             const [w, d] = fp(b);
             return { x: (G.ox + b.x * G.g) * kx, z: (G.oy + b.y * G.g) * kz, w: w * G.g * kx, d: d * G.g * kz, h: Math.min(b.hu * S().unitH + 4, th + 30), color: binColor(b), label: b.label || binName(b), printed: b.printed, tall: b.hu > mh, model: binModel3d(b, kx, kz) };
@@ -390,7 +402,7 @@
     const G = gridOf(dr);
     let s = '<svg class="mini" viewBox="-4 -4 ' + (dr.w + 8) + ' ' + (dr.d + 8) + '" preserveAspectRatio="xMidYMid meet">';
     s += '<rect x="0" y="0" width="' + dr.w + '" height="' + dr.d + '" rx="6" class="m-drawer"/>';
-    s += '<rect x="' + G.ox + '" y="' + G.oy + '" width="' + G.cols * G.g + '" height="' + G.rows * G.g + '" class="m-grid"/>';
+    s += '<rect x="' + G.ox + '" y="' + G.oy + '" width="' + G.cols * G.g + '" height="' + G.rows * G.g + '" class="m-grid"/>' + printedShapes(dr);
     dr.bins.forEach(b => {
       const [w, d] = fp(b);
       s += '<rect x="' + (G.ox + b.x * G.g + 2) + '" y="' + (G.oy + b.y * G.g + 2) + '" width="' + (w * G.g - 4) + '" height="' + (d * G.g - 4) + '" rx="5" fill="' + binColor(b) + '" opacity="' + (b.printed ? 1 : 0.45) + '"/>';
