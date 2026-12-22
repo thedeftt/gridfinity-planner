@@ -11,7 +11,7 @@ globalThis.R05 = (() => {
     if (R05data[id]) return Promise.resolve();
     if (!requests.has(id)) requests.set(id, new Promise((resolve,reject) => {
       const el = document.createElement('script');
-      el.src = 'models/'+rev+'/'+id+'.js';
+      el.src = 'models/'+rev+'/'+id+'.js?v='+(document.querySelector('meta[name=version]')?.content||'');
       el.onload = () => resolve();
       el.onerror = () => { requests.delete(id); reject(Error('Could not load the '+id+' model. Check your connection and retry.')); };
       document.head.append(el);

@@ -3,9 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="b5e637d283">
 <title>Gridfinity Drawer Planner</title>
+<script>
+// On the website, load a newer version right away if there is one. Skipped once the user starts clicking or typing.
+if (/^http/.test(location.protocol)) (href => {
+  let busy = false;
+  for (const ev of ['pointerdown', 'keydown', 'drop']) addEventListener(ev, () => { busy = true; }, { capture: true, once: true });
+  const version = html => (/<meta name="version" content="(\w+)"/.exec(html) || [])[1];
+  fetch(location.pathname, { cache: 'reload' }).then(r => r.ok ? r.text() : '').then(html => {
+    const latest = version(html);
+    if (busy || !latest || latest === document.querySelector('meta[name=version]').content || sessionStorage.getItem('gp-version') === latest) return;
+    sessionStorage.setItem('gp-version', latest); // try each version once
+    history.replaceState(null, '', href); // keeps a shared plan's link
+    location.reload();
+  }).catch(() => {});
+})(location.href);
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.5' fill='%232f7de1'/%3E%3Crect x='9' y='1' width='6' height='6' rx='1.5' fill='%2394a3b8'/%3E%3Crect x='1' y='9' width='14' height='6' rx='1.5' fill='%232f7de1'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=9c4568d67e">
 </head>
 <body>
 <header class="top">
@@ -32,15 +48,15 @@
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="file-plan" accept=".json,application/json" hidden>
 <input type="file" id="file-model" accept=".stl,.3mf" multiple hidden>
-<script src="importers.js"></script>
-<script src="scene3d.js"></script>
-<script src="meshviews.js"></script>
-<script src="vendor/index.js"></script>
-<script src="models/R05/keys.js"></script>
-<script src="models/R05/profiles.js"></script>
-<script src="models.js"></script>
-<script src="library.js"></script>
-<script src="app.js"></script>
+<script src="importers.js?v=2e2a0f9f08"></script>
+<script src="scene3d.js?v=13389ccaa5"></script>
+<script src="meshviews.js?v=6a9caf7040"></script>
+<script src="vendor/index.js?v=30e960a0ee"></script>
+<script src="models/R05/keys.js?v=16c5c28912"></script>
+<script src="models/R05/profiles.js?v=dfb9678841"></script>
+<script src="models.js?v=4d3a9ac355"></script>
+<script src="library.js?v=a8b0c99be0"></script>
+<script src="app.js?v=840a5b9f39"></script>
 
 </body>
 </html>

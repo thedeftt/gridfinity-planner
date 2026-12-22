@@ -7,6 +7,9 @@ Plain HTML/JS, no install, no build — ~120 KB total.
 Double-click `Open Gridfinity Planner.cmd` (or `index.html`). Works straight from disk in Chrome/Edge.
 Everything saves in that browser automatically.
 
+After changing any file, run `node tools/stamp.cjs` before pushing. It updates the version in `index.html`, and open
+browsers use that to load the new files.
+
 ## How it works
 - **3D toolbox**: each toolbox is drawn as a cabinet. Click a drawer to slide it open/shut (any number
   open at once). Drag to turn, right-drag or Shift+drag to pan, scroll to zoom toward the mouse.

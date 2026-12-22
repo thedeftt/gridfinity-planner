@@ -9,6 +9,7 @@ require('../models/R05/profiles.js');require('../models/R05/keys.js');require('.
  }
  }
  const assert=require('node:assert/strict');
+ assert(require('./stamp.cjs').current(),'index.html has old versions. Run: node tools/stamp.cjs');
  assert.equal(R05.capacity(6,5),1);
  assert.equal(R05.capacity(5,6,true),9);
  assert.equal(R05.capacity(6,6,true),1);
