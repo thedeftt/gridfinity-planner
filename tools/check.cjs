@@ -33,6 +33,31 @@ require('../models/R05/profiles.js');require('../models/R05/keys.js');require('.
  for(let i=0;i<mesh.f.length;i+=3)for(let j=0;j<3;j++){const a=mesh.f[i+j],b=mesh.f[i+(j+1)%3];edges.set(a+'/'+b,(edges.get(a+'/'+b)||0)+1);}
  for(const [e,n] of edges){assert.equal(n,1);assert.equal(edges.get(e.split('/').reverse().join('/')),1);}
  for(let i=0;i<mesh.v.length;i+=3)assert(Math.abs(mesh.v[i])<84&&Math.abs(mesh.v[i+1])<105&&mesh.v[i+2]>=0&&mesh.v[i+2]<=9.8+1e-9);
+ // Spacers: strips plus tiles fill the drawer with 0.5 mm of play, and every strip fits the bed.
+ require('../spacers.js');
+ for(const [w,d] of [[1057.3,555.6],[500.1,555],[495.3,391.2],[1057.3,546.6],[251.9,293.9]])for(const corner of [false,true]){
+  const cols=Math.floor(w/42),rows=Math.floor(d/42),lx=w-cols*42,ly=d-rows*42;
+  const G={g:42,cols,rows,lx,ly,ox:corner?0:lx/2,oy:corner?0:ly/2}, sp=Spacers.layout(G,w,d,corner,250);
+  const sum=side=>sp.strips.filter(s=>s.side===side), thick=side=>sum(side)[0]?.thick||0;
+  if(corner)assert(!sum('left').length&&!sum('back').length);
+  if(sum('right').length)assert(Math.abs(cols*42+thick('left')+thick('right')+.5-w)<.02);
+  if(sum('front').length){
+   assert(Math.abs(rows*42+thick('front')+thick('back')+.5-d)<.02);
+   assert(Math.abs(sum('front').reduce((a,s)=>a+s.len,0)+1-w)<.05);
+  }
+  assert(sp.strips.every(s=>s.len<=250&&s.thick>=1.2));
+  for(const bed of Spacers.beds(sp.strips,250))bed.forEach(({s,y},i)=>{assert(Math.abs(y)+s.thick/2<=125.01);if(i)assert(y-s.thick/2-(bed[i-1].y+bed[i-1].s.thick/2)>4.9);});
+  assert.equal(Spacers.beds(sp.strips,250).flat().length,sp.strips.length);
+ }
+ const strip=Spacers.box(200,7), sides=new Set();
+ let volume=0;
+ for(let i=0;i<strip.f.length;i+=3){
+  const [a,b,c]=[0,1,2].map(j=>strip.v.slice(3*strip.f[i+j],3*strip.f[i+j]+3));
+  volume+=(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6;
+  for(let j=0;j<3;j++)sides.add(strip.f[i+j]+'/'+strip.f[i+(j+1)%3]);
+ }
+ assert(Math.abs(volume-200*7*4.2)<1e-6);
+ assert.equal(sides.size,36);for(const e of sides)assert(sides.has(e.split('/').reverse().join('/')));
  const plates=[5,4,4].flatMap((d,i)=>Array.from({length:5},(_,j)=>({w:5,d,x:j*5,y:[0,5,9][i],n:i*5+j+1,printed:i===0})));
  const l=R05.layout(plates);
  assert.equal(l.qty,80);assert.equal(l.seams.length,22);

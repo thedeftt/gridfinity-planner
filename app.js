@@ -21,7 +21,7 @@
     return { grid: 42, unitH: 7, bedX: 256, bedY: 256, bedClear: 2, plateThk: 5, lip: 4.4 };
   }
   function newDrawer(name, w, d, h, placeholder = true) {
-    return { id: uid(), name, w, d, h, placeholder, plateMax: null, align: 'center', sameRow: false, platePrinted: {}, bins: [] };
+    return { id: uid(), name, w, d, h, placeholder, plateMax: null, align: 'center', sameRow: false, platePrinted: {}, spacersPrinted: {}, bins: [] };
   }
   function newToolbox(name, n) {
     const drawers = [newDrawer('Top drawer (extra wide)', 1000, 450, 75)];
@@ -160,6 +160,12 @@
       y += h;
     });
     return out;
+  }
+  function spacersOf(dr) { // strips for the gap around the tiles; follows the drawer's grid position
+    const s = S(), G = gridOf(dr);
+    const sp = window.Spacers.layout(G, dr.w, dr.d, dr.align === 'corner', Math.min(s.bedX, s.bedY) - 6);
+    sp.printed = !!(dr.spacersPrinted || {})[sp.id];
+    return sp;
   }
   function maxHu(dr) {
     const s = S();
@@ -593,6 +599,11 @@
           '<text x="' + (G.ox + p.x * g + 4) + '" y="' + (G.oy + (p.y + p.d) * g - 4) + '">P' + p.n + ' ' + p.w + '×' + p.d + (p.printed ? ' ✓' : '') + '</text></g>';
       });
     }
+    if (ui.showPlates && r05ok()) {
+      const sp = spacersOf(dr), sel = ui.sel && ui.sel.type === 'spacer';
+      if (sp.strips.length) s += '<g class="spc' + (sp.printed ? ' done' : '') + (sel ? ' sel' : '') + '" data-spacer="1"><title>Spacers' + (sp.printed ? ' · printed' : '') + '</title>' +
+        sp.strips.map(p => '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.d + '"/>').join('') + '</g>';
+    }
     const mh = maxHu(dr);
     const tints = new Set();
     dr.bins.forEach(b => {
@@ -644,6 +655,7 @@
 
   function inspector(dr) {
     if (!ui.sel) return '';
+    if (ui.sel.type === 'spacer') return spacerInspector(dr);
     if (ui.sel.type === 'plate') {
       const p = platesOf(dr).find(x => x.key === ui.sel.key);
       if (!p) return '';
@@ -782,7 +794,57 @@
     });
     if (kp.qty) h += '<div class="pbar-row keys"><span class="pbar-size">Keys</span><span class="pbar-cnt"><b>' + kp.done + '</b>/' + kp.qty + (kp.done >= kp.qty ? ' ✓' : '') + '</span><span class="pbar-meter"><i style="width:' + Math.round(kp.done / kp.qty * 100) + '%"></i></span>' +
       '<button class="btn small" data-act="models" data-page="key" title="Connector key files">Get keys…</button><button class="btn small" data-act="key-plus"' + (kp.done >= kp.qty ? ' disabled' : '') + '>+1 done</button></div>';
+    h += spacerRow(dr);
     return h + '</div><div class="small muted pbar-tip">Click a size\'s <b>Print…</b> (or any P tile in the grid) to download it, alone or as a stack.</div></div>';
+  }
+  /* --- spacers --- */
+  function spacerSwitch(dr) {
+    const corner = dr.align === 'corner';
+    return '<span class="seg spc-switch"><button class="' + (corner ? '' : 'on') + '" data-act="spacer-mode" data-m="center" title="Tiles centered, spacers on all 4 sides">All around</button>' +
+      '<button class="' + (corner ? 'on' : '') + '" data-act="spacer-mode" data-m="corner" title="Tiles pushed to the back-left corner, spacers on the right and front">2 sides</button></span>';
+  }
+  function spacerRow(dr) {
+    const sp = spacersOf(dr), n = sp.strips.length;
+    if (!n && !sp.skipped.length) return '';
+    return '<div class="pbar-row spacers' + (sp.printed ? ' done' : '') + '" data-hl="spacers"><span class="pbar-size">Spacers</span>' +
+      '<span class="pbar-cnt">' + (n ? '<b>' + (sp.printed ? n : 0) + '</b>/' + n + (sp.printed ? ' ✓' : '') : '—') + '</span>' + spacerSwitch(dr) +
+      (n ? '<button class="btn small' + (sp.printed ? '' : ' primary') + '" data-act="spacer-open">' + (sp.printed ? 'View' : 'Print…') + '</button><button class="btn small" data-act="spacer-mark">' + (sp.printed ? 'Undo done' : 'Mark done') + '</button>'
+        : '<span class="muted small">gap too thin to fill</span>') + '</div>';
+  }
+  function spacerInspector(dr) {
+    const sp = spacersOf(dr), n = sp.strips.length, corner = dr.align === 'corner';
+    let h = '<div class="inspector plate-ins"><div class="ins-head"><b>Spacers</b><button class="icon" data-act="deselect" title="Close">✕</button></div>' + spacerSwitch(dr) +
+      '<div class="ins-sub">' + (corner ? 'Tiles sit in the back-left corner. Strips go on the right and front.' : 'Tiles sit in the middle. Strips go on all 4 sides.') + '</div>';
+    if (dr.placeholder || dr.fromSpec) h += '<div class="warn-box">Measure this drawer first: its size is ' + (dr.placeholder ? 'a guess' : 'from the spec sheet') + '. <button class="link" data-act="edit-drawer" data-tb="' + curTb().id + '" data-dr="' + dr.id + '">Enter measurements</button></div>';
+    if (n) h += '<ul class="spc-list">' + sp.sizes.map(z => '<li><b>' + z.qty + '×</b> ' + fmtMm(z.len) + ' × ' + z.thick + ' mm <span class="muted">' + z.sides.join(' + ') + '</span></li>').join('') + '</ul>' +
+      '<div class="small muted">' + window.Spacers.height + ' mm tall, level with the tiles. Loose strips with 0.5 mm of play, so they drop in.</div>';
+    sp.skipped.forEach(k => { h += '<div class="small muted">No ' + k.side + ' strip: that gap is only ' + k.gap + ' mm.</div>'; });
+    if (!n) return h + '</div>';
+    const beds = window.Spacers.beds(sp.strips, bedDepth()).length;
+    return h + '<label class="check big done-toggle"><input type="checkbox" data-act="spacer-printed"' + (sp.printed ? ' checked' : '') + '> ' + (sp.printed ? 'Printed ✓' : 'Mark spacers printed') + '</label>' +
+      '<button class="btn primary wide" data-act="spacer-dl">⬇ Download for X2D (' + (beds === 1 ? 'all ' + n + ' in one print' : n + ' strips, ' + beds + ' prints') + ')</button>' +
+      '<div class="row btns"><button class="btn small" data-act="spacer-stl" title="For other slicers or printers">STL</button></div></div>';
+  }
+  const bedDepth = () => Math.min(S().bedX, S().bedY) - 6;
+  function markSpacers(dr, on) {
+    const id = spacersOf(dr).id;
+    change(() => { dr.spacersPrinted = Object.assign({}, dr.spacersPrinted, { [id]: on }); });
+  }
+  function spacerDownload(dr, stl) {
+    try {
+      const sp = spacersOf(dr), ext = stl ? '.stl' : '-X2D.3mf';
+      const base = 'Spacers-' + (dr.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'drawer') + (dr.align === 'corner' ? '-2-sides' : '-all-around');
+      const out = window.Spacers.files(sp.strips, bedDepth(), stl);
+      const one = out.length === 1;
+      saveBytes(one ? base + ext : base + '.zip', one ? out[0] : window.R05.zip(Object.fromEntries(out.map((b, i) => [base + '-' + (i + 1) + ext, b]))));
+    } catch (e) { toast('Could not build the file: ' + e.message, 6000); }
+  }
+  function saveBytes(name, data) {
+    const a = document.createElement('a');
+    a.download = name; a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast('Saved ' + name, 5000);
   }
   function markPlates(dr, startKey, n) { // mark the chosen tile, then the next unprinted ones of the same size
     const ref = platesOf(dr).find(p => p.key === startKey);
@@ -939,6 +1001,7 @@
       }
       const plateEl = ev.target.closest('[data-plate]');
       if (plateEl) { ui.sel = { type: 'plate', key: plateEl.dataset.plate }; render(); return; }
+      if (ev.target.closest('[data-spacer]')) { ui.sel = { type: 'spacer' }; render(); return; }
       if (ui.sel) { ui.sel = null; render(); }
     });
     svg.addEventListener('pointerup', () => {
@@ -1040,7 +1103,7 @@
       '<label class="field">Height (usable)<input id="f-h" inputmode="decimal" value="' + show(d0.h) + '"></label></div>' +
       '<div class="preview-line" id="f-prev"></div>' +
       ((isNew ? tb.drawers.length : tb.drawers.indexOf(dr)) > 0 ? '<label class="check"><input type="checkbox" id="f-row"' + (d0.sameRow ? ' checked' : '') + '> Sits next to the drawer above (same row)</label>' : '') +
-      '<details><summary>Grid options</summary><div class="grid2"><label class="field">Grid position<select id="f-align"><option value="center"' + (d0.align !== 'corner' ? ' selected' : '') + '>Centered (spare space split on both sides)</option><option value="corner"' + (d0.align === 'corner' ? ' selected' : '') + '>Back-left corner</option></select></label>' +
+      '<details><summary>Grid options</summary><div class="grid2"><label class="field">Grid position<select id="f-align"><option value="center"' + (d0.align !== 'corner' ? ' selected' : '') + '>Centered (spacers all around)</option><option value="corner"' + (d0.align === 'corner' ? ' selected' : '') + '>Back-left corner (spacers on 2 sides)</option></select></label>' +
       '<label class="field">Max baseplate size<select id="f-pm"><option value="">Auto (' + Math.min(bm.x, bm.y) + '×' + Math.min(bm.x, bm.y) + ', fits bed)</option>' +
       [2, 3, 4, 5, 6].filter(n => n <= Math.min(bm.x, bm.y)).map(n => '<option value="' + n + '"' + (d0.plateMax === n ? ' selected' : '') + '>' + n + '×' + n + ' max</option>').join('') + '</select></label></div></details>';
     let curUnit = unit;
@@ -1367,7 +1430,7 @@
     modal('How it works', '<ol class="help">' +
       '<li><b>Your toolbox in 3D.</b> Click a drawer to slide it open or shut — open as many as you like and look around. Drag to turn, right-drag (or Shift+drag) to pan, scroll to zoom toward the mouse. <b>Double-click</b> a drawer (or click its card below) to fly down into it and edit the layout. <b>Toolbox size &amp; colour</b> sets the outside size (or leave it on auto).</li>' +
       '<li><b>Drawers.</b> Or pick a drawer on the left. Blue <b>spec</b> badge = size from the product listing, orange <b>size?</b> = estimate. Measure the inside, hit <b>Enter measurements</b> (mm or inches) and the badge goes away.</li>' +
-      '<li><b>Grid + baseplates.</b> The drawer fills with 42 mm cells. Baseplates are split automatically so each piece fits your printer bed (dashed outlines, P1, P2…). Leftover space is hatched — that is where spacers go.</li>' +
+      '<li><b>Grid + baseplates.</b> The drawer fills with 42 mm cells. Baseplates are split automatically so each piece fits your printer bed (dashed outlines, P1, P2…). Leftover space is hatched — that is where spacers go. The <b>Spacers</b> row makes strips to fill it: <b>All around</b> centers the tiles, <b>2 sides</b> pushes them into the back-left corner.</li>' +
       '<li><b>Place bins.</b> On the right, pick a size (and height) or one of your own parts, then click in the grid. Keep clicking to place more. <b>R</b> rotates, <b>Esc</b> stops. <b>Fill gaps</b> fills every empty spot with the selected size.</li>' +
       '<li><b>Your own designs.</b> <b>Import STL / 3MF</b> (or drop files on the window). The footprint is read from the model; check it and click to place. The tool draws your model&#39;s real shape — from above in the grid, and on all sides in 3D. Pictures stay in this browser and go along in <b>Export</b> files (not in share links).</li>' +
       '<li><b>Labels.</b> Click a bin to select it, type a label. Double-click a bin to jump straight to its label. Drag to move.</li>' +
@@ -1450,6 +1513,11 @@
       case 'clear-drawer': return dr && dr.bins.length && confirmDialog('Clear "' + dr.name + '"?', 'Removes all ' + dr.bins.length + ' bins from this drawer. You can undo this.', 'Clear', () => change(() => { dr.bins = []; ui.sel = null; }));
       case 'deselect': ui.sel = null; return render();
       case 'stack-n': ui.stackN = +el.dataset.n; return render();
+      case 'spacer-mode': return dr && (dr.align === 'corner') !== (el.dataset.m === 'corner') && change(() => { dr.align = el.dataset.m; });
+      case 'spacer-open': ui.showPlates = true; ui.tool = null; ui.sel = { type: 'spacer' }; return render();
+      case 'spacer-mark': return markSpacers(dr, !spacersOf(dr).printed);
+      case 'spacer-dl': return spacerDownload(dr, false);
+      case 'spacer-stl': return spacerDownload(dr, true);
       case 'plate-open': ui.showPlates = true; ui.tool = null; ui.sel = { type: 'plate', key: el.dataset.key }; ui.stackN = null; return render();
       case 'plate-dl': return plateDownload(+el.dataset.w, +el.dataset.d, +el.dataset.n, false);
       case 'plate-stl': return plateDownload(+el.dataset.w, +el.dataset.d, 1, true);
@@ -1497,6 +1565,7 @@
     const row = ev.target.closest && ev.target.closest('[data-hl]');
     const key = row ? row.dataset.hl : null;
     $$('#esvg .plate').forEach(g => g.classList.toggle('hl', !!key && g.dataset.size === key));
+    $$('#esvg .spc').forEach(g => g.classList.toggle('hl', key === 'spacers'));
   });
   document.addEventListener('change', ev => {
     const el = ev.target;
@@ -1508,6 +1577,7 @@
     else if (act === 'stack-anchors') { ui.anchors = el.checked; render(); }
     else if (act === 'hide-done') { ui.hideDone = el.checked; render(); }
     else if (act === 'bin-printed') { const b = selBin(); if (b) change(() => { b.printed = el.checked; }); }
+    else if (act === 'spacer-printed') markSpacers(dr, el.checked);
     else if (act === 'plate-printed') change(() => { dr.platePrinted[el.dataset.key] = el.checked; });
     else if (act === 'item-printed') {
       const t = tbById(el.dataset.tb), d2 = t && t.drawers.find(x => x.id === el.dataset.dr);

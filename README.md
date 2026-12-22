@@ -20,6 +20,9 @@ browsers use that to load the new files.
   hit **Enter measurements**, type the *inside* width × depth × height. mm or inches, fractions ok (`17 1/2`).
 - The drawer fills with a 42 mm grid. **Baseplates** split automatically so each piece fits the
   printer bed (default Bambu X2D 256×256 → max 6×6). Spare space is hatched (spacers go there).
+- **Spacers** (`spacers.js`): loose 4.2 mm tall strips for that gap, 0.5 mm total play per direction, split to fit the bed.
+  **All around** centers the tiles; **2 sides** puts them back-left with strips on the right and front.
+  Tracked apart from the parts count, and not included in the drawer kit ZIP.
 - **Add bins** (right): pick a size + height (7 mm units), click to place, keep clicking for more.
   `R` rotate, `Esc` stop, right-click stop. **Fill gaps** fills every empty spot with the current size.
 - **Import STL / 3MF** (or drop files on the window): footprint is read from the mesh bounding box

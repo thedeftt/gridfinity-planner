@@ -250,5 +250,6 @@ globalThis.R05 = (() => {
     files['START HERE.txt']=text(lines.join('\r\n'));
     return zip(files);
   }
-  return {anchorMesh,internal,keyLimit,capacity,combine,canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
+  const solids=objects=>project(objects,'tile',false); // plain PLA parts on one bed
+  return {solids,anchorMesh,internal,keyLimit,capacity,combine,canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
 })();

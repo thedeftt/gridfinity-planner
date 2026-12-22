@@ -431,5 +431,13 @@ body.dropping::after { content: "Drop STL / 3MF to import, or a .json plan"; pos
 @media (max-width: 800px) { .pbar-row { grid-template-columns: 44px 52px 1fr; } .pbar-row button { grid-column: span 1; } }
 .stack-pick button.extra:not(.on) { border-style: dashed; color: var(--text-3); }
 .plate-ins { max-height: calc(100% - 24px); overflow-y: auto; }
-.pbar-rows { max-height: 190px; overflow-y: auto; }
-
+.pbar-rows { max-height: 230px; overflow-y: auto; }
+.spc { cursor: pointer; }
+.spc rect { fill: color-mix(in srgb, var(--accent), transparent 78%); stroke: var(--plate); stroke-width: .8; }
+.spc:hover rect, .spc.hl rect, .spc.sel rect { fill: color-mix(in srgb, var(--accent), transparent 40%); stroke: var(--accent); }
+.spc.done rect { fill: color-mix(in srgb, var(--ok), transparent 55%); stroke: var(--ok); }
+.spc-switch { margin: 0; }
+.pbar-row .spc-switch { justify-self: start; }
+.spc-switch button { padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.spc-list { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.spc-list li { padding: 2px 0; }
