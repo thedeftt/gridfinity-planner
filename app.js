@@ -581,6 +581,13 @@
     return 'Click a bin to select it, drag to move it. Double-click to rename.';
   }
 
+  function webPath(x, y, w, d, g) { // a tile's solid part: the outline with every cell opening cut out
+    const i = 3, r = 4, s = g - 2 * i - 2 * r, a = 'a' + r + ' ' + r + ' 0 0 1 ';
+    let p = 'M' + x + ' ' + y + 'h' + w * g + 'v' + d * g + 'h' + -w * g + 'z';
+    for (let c = 0; c < w; c++) for (let q = 0; q < d; q++) p += 'M' + (x + c * g + i + r) + ' ' + (y + q * g + i) + 'h' + s + a + r + ' ' + r + 'v' + s + a + -r + ' ' + r + 'h' + -s + a + -r + ' ' + -r + 'v' + -s + a + r + ' ' + -r + 'z';
+    return p;
+  }
+
   function editorSvg(dr) {
     const G = gridOf(dr), g = G.g, pad = 14;
     const vw = dr.w + pad * 2, vh = dr.d + pad * 2 + 16;
@@ -596,7 +603,8 @@
       platesOf(dr).sort((a, b) => a.printed - b.printed).forEach(p => { // printed ones on top, so their green edge is not covered
         const sel = ui.sel && ui.sel.type === 'plate' && ui.sel.key === p.key;
         s += '<g class="plate' + (p.printed ? ' done' : '') + (sel ? ' sel' : '') + '" data-plate="' + esc(p.key) + '" data-size="' + sizeKey(p.w, p.d) + '"><rect x="' + (G.ox + p.x * g) + '" y="' + (G.oy + p.y * g) + '" width="' + p.w * g + '" height="' + p.d * g + '"/>' +
-          '<text x="' + (G.ox + p.x * g + 4) + '" y="' + (G.oy + (p.y + p.d) * g - 4) + '">P' + p.n + ' ' + p.w + '×' + p.d + (p.printed ? ' ✓' : '') + '</text></g>';
+          (p.printed ? '<path class="web" d="' + webPath(G.ox + p.x * g, G.oy + p.y * g, p.w, p.d, g) + '"/>' : '') +
+          '<text x="' + (G.ox + p.x * g + (p.printed ? 7 : 4)) + '" y="' + (G.oy + (p.y + p.d) * g - (p.printed ? 8 : 4)) + '">P' + p.n + ' ' + p.w + '×' + p.d + (p.printed ? ' ✓' : '') + '</text></g>';
       });
     }
     if (ui.showPlates && r05ok()) {
