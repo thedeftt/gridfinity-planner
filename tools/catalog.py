@@ -33,8 +33,4 @@ for name in ('Base-2x2','PETG-rim','PETG-foot'):
 import json
 for size,parts in catalog.items():
  (root/(size+'.js')).write_text('globalThis.R05data["'+size+'"]='+json.dumps(parts)+';\n')
-
-
-keys={k:[base64.b64encode(f.read_bytes()).decode() for f in sorted(root.glob(k+'-*.stl'))] for k in ('R04','TPU')}
-assert all(len(items)==3 for items in keys.values())
-(root/'keys.js').write_text('globalThis.R05keys='+json.dumps(keys)+';\n')
+# keys.js: see keys.py

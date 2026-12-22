@@ -593,7 +593,7 @@
     s += '<rect x="' + G.ox + '" y="' + G.oy + '" width="' + G.cols * g + '" height="' + G.rows * g + '" class="gridbg"/>';
     s += '<rect x="' + G.ox + '" y="' + G.oy + '" width="' + G.cols * g + '" height="' + G.rows * g + '" fill="url(#cells)"/>';
     if (ui.showPlates) {
-      platesOf(dr).forEach(p => {
+      platesOf(dr).sort((a, b) => a.printed - b.printed).forEach(p => { // printed ones on top, so their green edge is not covered
         const sel = ui.sel && ui.sel.type === 'plate' && ui.sel.key === p.key;
         s += '<g class="plate' + (p.printed ? ' done' : '') + (sel ? ' sel' : '') + '" data-plate="' + esc(p.key) + '" data-size="' + sizeKey(p.w, p.d) + '"><rect x="' + (G.ox + p.x * g) + '" y="' + (G.oy + p.y * g) + '" width="' + p.w * g + '" height="' + p.d * g + '"/>' +
           '<text x="' + (G.ox + p.x * g + 4) + '" y="' + (G.oy + (p.y + p.d) * g - 4) + '">P' + p.n + ' ' + p.w + '×' + p.d + (p.printed ? ' ✓' : '') + '</text></g>';
@@ -753,6 +753,7 @@
     if (!r05ok()) return 1;
     return Math.max(1, window.R05.capacity(w, d, !!ui.centerTower));
   }
+  const anchorMode = () => ui.anchors == null ? 'outside' : ui.anchors;
   function stackInfo(n) { return n === 1 ? 'one tile, flat on the bed · PLA only' : n + ' tiles stacked in one print · ' + (n * 4.6 - 0.4).toFixed(1) + ' mm tall · needs PETG in the 2nd nozzle, peel apart after'; }
   function plateInspector(dr, p) {
     const g = S().grid, k = sizeKey(p.w, p.d);
@@ -768,10 +769,11 @@
     if (dr.placeholder || dr.fromSpec) h += '<div class="warn-box">Measure this drawer first: its size is ' + (dr.placeholder ? 'a guess' : 'from the spec sheet') + '. <button class="link" data-act="edit-drawer" data-tb="' + curTb().id + '" data-dr="' + dr.id + '">Enter measurements</button></div>';
     h += '<div class="ins-label">Tiles in one print</div><div class="stack-pick">';
     for (let n = 1; n <= Math.min(cap, 10); n++) h += '<button class="' + (n === want ? 'on' : '') + (n > Math.max(left, 1) ? ' extra' : '') + '" data-act="stack-n" data-n="' + n + '">' + n + '</button>';
-    h += '</div><div class="small muted stack-info">' + stackInfo(want) + (want > left ? '<br><b>' + (want - left) + ' more than this drawer needs</b> — use them in other drawers with this size.' : '') + '</div>';
+    h += '</div><div class="small muted stack-info">' + stackInfo(want) + (want > 2 || (want === 2 && k !== '5x4') ? '<br>Not tested yet: only the 2-high 5×4 stack has been printed. Watch the first one.' : want === 2 ? '<br><b>Physically tested.</b>' : '') + (want > left ? '<br><b>' + (want - left) + ' more than this drawer needs</b> — use them in other drawers with this size.' : '') + '</div>';
     const markN = Math.min(want, left);
     if (window.R05.internal(p.w, p.d)) h += '<label class="check small-check"><input type="checkbox" data-act="center-tower"' + (ui.centerTower ? ' checked' : '') + '> Experimental: stack 6×5 with the tower inside a cell</label>';
-    if (want > 1) h += '<label class="check small-check" title="Break them off before you separate the tiles"><input type="checkbox" data-act="stack-anchors"' + (ui.anchors ? ' checked' : '') + '> Experimental corner anchors: snap-off posts that keep the corners flat</label>';
+    if (want > 1) h += '<label class="field" title="Cut the tabs with snippers before you separate the tiles">Snap-off corner anchors<select data-act="stack-anchors">' +
+      [['outside', 'Beside the tile · tested'], ['inside', 'Inside the corner cells · not tested yet'], ['', 'None']].map(([v, l]) => '<option value="' + v + '"' + (anchorMode() === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
     h += '<button class="btn primary wide" data-act="plate-dl" data-w="' + p.w + '" data-d="' + p.d + '" data-n="' + want + '">⬇ Download for X2D (' + (want === 1 ? '1 tile' : want + '-tile stack') + ')</button>' +
       '<div class="row btns"><button class="btn small" data-act="plate-stl" data-w="' + p.w + '" data-d="' + p.d + '" title="One tile, for other slicers or printers">STL</button>' +
       (left ? '<button class="btn small" data-act="plate-mark" data-key="' + esc(p.key) + '" data-n="' + markN + '">Finished printing → mark ' + markN + ' done</button>' : '') + '</div>' +
@@ -792,7 +794,7 @@
         '<span class="pbar-cnt"><b>' + g.done + '</b>/' + g.total + (left ? '' : ' ✓') + '</span><span class="pbar-meter"><i style="width:' + pct + '%"></i></span>' +
         (left ? '<button class="btn small primary" data-act="plate-open" data-key="' + esc(first.key) + '">Print…</button><button class="btn small" data-act="plate-plus" data-size="' + g.key + '" title="Mark one more of this size printed">+1 done</button>' : '<span class="muted small">all printed</span>') + '</div>';
     });
-    if (kp.qty) h += '<div class="pbar-row keys"><span class="pbar-size">Keys</span><span class="pbar-cnt"><b>' + kp.done + '</b>/' + kp.qty + (kp.done >= kp.qty ? ' ✓' : '') + '</span><span class="pbar-meter"><i style="width:' + Math.round(kp.done / kp.qty * 100) + '%"></i></span>' +
+    if (kp.qty) h += '<div class="pbar-row keys"><span class="pbar-size" title="Connectors, PETG Fit B (two dots)">Keys</span><span class="pbar-cnt"><b>' + kp.done + '</b>/' + kp.qty + (kp.done >= kp.qty ? ' ✓' : '') + '</span><span class="pbar-meter"><i style="width:' + Math.round(kp.done / kp.qty * 100) + '%"></i></span>' +
       '<button class="btn small" data-act="models" data-page="key" title="Connector key files">Get keys…</button><button class="btn small" data-act="key-plus"' + (kp.done >= kp.qty ? ' disabled' : '') + '>+1 done</button></div>';
     h += spacerRow(dr);
     return h + '</div><div class="small muted pbar-tip">Click a size\'s <b>Print…</b> (or any P tile in the grid) to download it, alone or as a stack.</div></div>';
@@ -867,7 +869,7 @@
     try {
       let name, data;
       if (stl) { name = 'R05-' + w + 'x' + d + '.stl'; data = M.stl(await M.tile(w, d)); }
-      else { name = 'R05-' + w + 'x' + d + (M.internal(w, d) && n > 1 ? '-CENTER-EXPERIMENTAL' : '') + '-SOLID-' + n + 'up' + (n > 1 && ui.anchors ? '-ANCHORS' : '') + '-X2D.3mf'; data = await M.stack(w, d, n, !!ui.anchors); }
+      else { name = 'R05-' + w + 'x' + d + (M.internal(w, d) && n > 1 ? '-CENTER-EXPERIMENTAL' : '') + '-SOLID-' + n + 'up' + (n > 1 ? M.anchorTag(anchorMode()) : '') + '-X2D.3mf'; data = await M.stack(w, d, n, anchorMode()); }
       const a = document.createElement('a');
       a.download = name; a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
       document.body.appendChild(a); a.click(); a.remove();
@@ -886,7 +888,7 @@
     const {qty,done}=keyProgress(dr,platesOf(dr));
     return '<div class="kit-box"><button class="btn primary" data-act="drawer-kit">Drawer kit · R05</button>' +
       (qty?'<div class="lib-row"><span>Keys · '+done+' / '+qty+'</span><button class="btn small" data-act="key-minus"'+(!done?' disabled':'')+'>−1</button><button class="btn small" data-act="key-plus"'+(done>=qty?' disabled':'')+'>+1 printed</button></div>':'')+
-      '<small>Keys tracked separately from parts above.</small></div>';
+      '<small>Connectors are counted separately from the parts above.</small></div>';
   }
   function listPanel() {
     const tb = curTb(), dr = curDr();
@@ -899,9 +901,15 @@
     else plan.toolboxes.forEach(t2 => t2.drawers.forEach(d2 => drawers.push([t2, d2])));
     const all = drawers.flatMap(([, d2]) => itemsOf(d2));
     const c = countOf(all);
+    const kc = S().grid === 42 ? drawers.filter(([, d2]) => !d2.placeholder).reduce((a, [, d2]) => { const k = keyProgress(d2, platesOf(d2)); return { qty: a.qty + k.qty, done: a.done + k.done }; }, { qty: 0, done: 0 }) : { qty: 0, done: 0 };
     h += '<div class="list-total">' + (c.total ? (c.left ? '<span class="big-num">' + c.left + '</span> left to print <span class="muted">of ' + c.total + '</span>' : '<span class="big-num ok">✓</span> Everything here is printed') : '<span class="muted">Nothing planned here yet.</span>') + '</div>';
     if (c.total) h += progress(c, 'wide');
     if(scope==='drawer' && dr) h += printTools(dr);
+    if (kc.qty) {
+      const left = kc.qty - kc.done;
+      h += '<div class="key-line' + (left ? '' : ' done') + '"><div><b>Connectors · PETG Fit B</b> <span class="badge ok">Tested</span><br><span class="muted small">' + (left ? '<b>' + left + '</b> of ' + kc.qty + ' to print · about ' + window.R05.keyEstimate('PETG', left).grams.toFixed(1) + ' g PETG' : '✓ all ' + kc.qty + ' printed') + '</span></div>' +
+        '<button class="btn small" data-act="models" data-page="key">Get…</button></div>';
+    }
     // Groups: what to print, summed across scope
     const groups = new Map();
     drawers.forEach(([t2, d2]) => itemsOf(d2).forEach(it => {
@@ -1439,7 +1447,7 @@
       '<li><b>Place bins.</b> On the right, pick a size (and height) or one of your own parts, then click in the grid. Keep clicking to place more. <b>R</b> rotates, <b>Esc</b> stops. <b>Fill gaps</b> fills every empty spot with the selected size.</li>' +
       '<li><b>Your own designs.</b> <b>Import STL / 3MF</b> (or drop files on the window). The footprint is read from the model; check it and click to place. The tool draws your model&#39;s real shape — from above in the grid, and on all sides in 3D. Pictures stay in this browser and go along in <b>Export</b> files (not in share links).</li>' +
       '<li><b>Labels.</b> Click a bin to select it, type a label. Double-click a bin to jump straight to its label. Drag to move.</li>' +
-      '<li><b>Printing baseplates.</b> Above each drawer, <b>Baseplates to print</b> lists every tile size with how many are done. Hit <b>Print…</b> (or click any P tile in the grid), pick how many tiles go in one print — 1 flat, or a stack that peels apart — and download the X2D file. When the print is done, hit <b>mark done</b> or <b>+1 done</b>. <b>Whole drawer kit</b> grabs everything at once, keys and spacers included.</li>' +
+      '<li><b>Printing baseplates.</b> Above each drawer, <b>Baseplates to print</b> lists every tile size with how many are done. Hit <b>Print…</b> (or click any P tile in the grid), pick how many tiles go in one print — 1 flat, or a stack that peels apart — and download the X2D file. When the print is done, hit <b>mark done</b> or <b>+1 done</b>. <b>Whole drawer kit</b> grabs everything at once, connectors and spacers included. Use <b>PETG Fit B</b> connectors (two dots): that is the tested fit.</li>' +
       '<li><b>Printing bins.</b> Striped = not printed yet, solid = printed. Tick bins off in the panel, press <b>P</b>, or use the <b>Print list</b> tab to see what is left per drawer, toolbox, or everything.</li>' +
       '<li><b>Saving.</b> Everything saves in this browser automatically. <b>Export</b> makes a backup file; <b>Share</b> gives a file or link for someone else.</li></ol>',
       [{ label: 'Got it', cls: 'primary', primary: true }]);
@@ -1580,7 +1588,7 @@
     const dr = curDr();
     if (act === 'toggle-plates') { ui.showPlates = el.checked; render(); }
     else if (act === 'center-tower') { ui.centerTower = el.checked; render(); }
-    else if (act === 'stack-anchors') { ui.anchors = el.checked; render(); }
+    else if (act === 'stack-anchors') { ui.anchors = el.value; render(); }
     else if (act === 'hide-done') { ui.hideDone = el.checked; render(); }
     else if (act === 'bin-printed') { const b = selBin(); if (b) change(() => { b.printed = el.checked; }); }
     else if (act === 'spacer-printed') markSpacers(dr, el.checked);

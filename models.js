@@ -93,7 +93,7 @@ globalThis.R05 = (() => {
       s.different_settings_to_system[0]+=';prime_tower_brim_width;prime_tower_width;enable_prime_tower';
       for(const i of [1,2,3])s.different_settings_to_system[i]=[s.different_settings_to_system[i],lead].filter(Boolean).join(';');
     }
-    if(mat!=='tile') s.elefant_foot_compensation='0';
+    if(mat!=='tile'&&mat!=='PETG') s.elefant_foot_compensation='0'; // PETG keys keep the setting they were tested with
     const meta=(k,v)=>'<metadata key="'+k+'" value="'+v+'"/>';
     let model='<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" unit="millimeter" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"><metadata name="Application">BambuStudio-02.09.02.65</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>';
     let cfg='<config>',build='<build>',plate='<plate>'+meta('plater_id',1)+meta('filament_map_mode','Manual')+meta('filament_maps',s.filament_map.join(' '))+meta('filament_volume_maps',s.filament_map.map(()=>0).join(' '));
@@ -131,10 +131,38 @@ globalThis.R05 = (() => {
     }
     return zip(files);
   }
-  // Snap-off posts that hold down the corners of every stacked tile. They stand inside the corner cells, so they
+  // Four snap-off posts beside the stack, 1 mm off the tile, 6 mm in from the corners. Each has a tab into the
+  // first three layers (0.6 mm) of every tile above the first. Same shape as the tested 5x4 two-high stack.
+  // They stand past the short edges, or past the long ones when the bed has no room there.
+  function anchorMesh(w,d,count) {
+    const v=[],f=[], ends=d<=5&&w<5;
+    const along=(ends?w:d)*pitch/2-6, edge=(ends?d:w)*pitch/2;
+    // Box around the post's center line: half width, distance range from the tile edge, height range.
+    function box(sa,sb,half,from,to,z0,z1) {
+      const o=v.length/3;
+      const pts=[[-half,from],[half,from],[half,to],[-half,to]].map(([p,q])=>{
+        const s=sa*along+p, t=sb*(edge+q);
+        return ends?[s,t]:[t,s];
+      });
+      const area=pts.reduce((a,[x,y],i)=>{const [p,q]=pts[(i+1)%4];return a+x*q-p*y;},0);
+      if(area<0) pts.reverse();
+      for(const z of [z0,z1]) for(const [x,y] of pts) v.push(x,y,z);
+      f.push(o,o+2,o+1,o,o+3,o+2,o+4,o+5,o+6,o+4,o+6,o+7);
+      for(let i=0;i<4;i++){const j=(i+1)%4;f.push(o+i,o+j,o+4+j,o+i,o+4+j,o+4+i);}
+    }
+    for(const sa of [-1,1]) for(const sb of [-1,1]) {
+      box(sa,sb,2,1,5,0,(count-1)*4.6+.6);
+      for(let i=1;i<count;i++) {
+        box(sa,sb,1,.08,1.5,i*4.6,i*4.6+.6);
+        box(sa,sb,.35,-.3,.3,i*4.6,i*4.6+.6);
+      }
+    }
+    return {v,f};
+  }
+  // Not tested yet: the same idea with the posts inside the corner cells. Snap-off posts that hold down the corners of every stacked tile. They stand inside the corner cells, so they
   // need no room around the tile. One post per corner runs up from the bed, with a tab into the first three layers
   // of each tile above the first.
-  function anchorMesh(w,d,count) {
+  function insideAnchorMesh(w,d,count) {
     const v=[],f=[];
     const wall=3.35, size=4, foot=9; // post and foot start 1.2 mm off the straight inner walls
     const nose=wall*Math.SQRT2;
@@ -161,6 +189,8 @@ globalThis.R05 = (() => {
     }
     return {v,f};
   }
+  // anchors: '' or false = none, 'inside' = posts in the corner cells, anything else = the tested posts beside the tile
+  const anchorTag=a=>!a?'':a==='inside'?'-ANCHORS-INSIDE':'-ANCHORS';
   async function stack(w,d,count,anchors=false) {
     check(w,d);
     if(!Number.isInteger(count)||count<1||count>capacity(w,d,true))throw Error('Unsupported stack height for this tile.');
@@ -173,7 +203,7 @@ globalThis.R05 = (() => {
       if(i)parts.push({mesh:i%2?rim:foot,z:z-.4,tool:2,name:'PETG separator '+i});
       parts.push({mesh:base,z:z+(i%2?4.2:0),sign:i%2?-1:1,name:'PLA tile '+(i+1)});
     }
-    if(anchors&&count>1)parts.push({mesh:anchorMesh(w,d,count),name:'Corner anchors'});
+    if(anchors&&count>1)parts.push({mesh:(anchors==='inside'?insideAnchorMesh:anchorMesh)(w,d,count),name:'Corner anchors'});
     return project([{label:rev+' '+w+'x'+d+' solid x'+count+(center?' CENTER experimental':''),x:count===1||center?128:w===5?137:108,y:count>1&&w===5&&d===5?109:128,parts}],'tile',count>1,w===5?140:219,center);
   }
   function keys(mat,list){
@@ -184,6 +214,11 @@ globalThis.R05 = (() => {
       return {label,x:128+(i%cols-(cols-1)/2)*spacing,y:128+(Math.floor(i/cols)-(rows-1)/2)*spacing,parts:[{name:label,mesh:keyMesh(mat,k)}]};
     }),mat,false);
   }
+  const tested=(mat,i)=>mat==='PETG'&&i===1;
+  // Rough filament and time for one print of n tiles or keys, scaled from sliced X2D references.
+  // Tiles: [seconds, g PLA, g PETG]. TPU key time is unknown.
+  const tileEstimate=(w,d,n)=>[w*d*n*430,w*d*n*1.425,w*d*(Math.ceil((n-1)/2)*.052+Math.floor((n-1)/2)*.154)];
+  const keyEstimate=(mat,n)=>({grams:n*.146,seconds:mat==='TPU'?0:120+n*51.5});
   const internal=(w,d)=>w*d===30;
   const keyLimit=mat=>mat==='PETG'?134:100;
   const capacity=(w,d,allow=false)=>internal(w,d)&&allow?9:canStack(w,d)?10:1;
@@ -208,10 +243,12 @@ globalThis.R05 = (() => {
       'Use the STL files instead for other printers. Each STL is one part.',
       'Stack: PLA main, PETG auxiliary. Two 0.2 mm PETG layers per separator.',
       'Check Preview for zero sparse infill. Check solid PLA at layers 21/24, then every 23 layers at each joint.',
-      ...(anchors?['Stacks have a snap-off post inside each corner cell. Break the posts off before you separate the tiles, and trim what is left in the corners.']:[]),
+      ...(anchors?[anchors==='inside'?'Stacks have a snap-off post inside each corner cell (not tested yet). Break the posts off before you separate the tiles, and trim what is left in the corners.':'Stacks have four snap-off PLA posts beside the tile. Cut the tabs with snippers before you separate the tiles.']:[]),
+      'Two-high 5x4 stacks are physically tested. Taller stacks and other sizes are not, so try a short one first.',
       'Allow to cool, peel separators, then install keys from underneath.',
       'Flat key face toward drawer floor. Flared arms go across the seam.',
-      'Keys: '+mat+' '+letter+' / '+fit[mat][index].toFixed(2)+' mm '+(mat==='TPU'?'interference per side. Use external 95A feed.':'clearance per side.'),
+      'Keys: '+mat+' '+letter+' / '+fit[mat][index].toFixed(2)+' mm '+(mat==='TPU'?'interference per side. Experimental. Use external 95A feed.':'clearance per side.')+(tested(mat,index)?' Recommended, physically tested.':''),
+      'Dots on the key show the fit: 1 = A, 2 = B, 3 = C. Do not scale keys to change the fit.',
       '',left?'REMAINING ONLY':'FULL GRID'];
     if(!Number.isInteger(max)||max<1||max>10)throw Error('Invalid stack count');
     for(const {w,d,total,left:remaining} of layout.groups){
@@ -223,7 +260,7 @@ globalThis.R05 = (() => {
       const cap=Math.min(max,capacity(w,d,allow));
       if(internal(w,d)&&cap>1&&qty>1)lines.push('Experimental internal prime tower. Check clearance in Preview. Test separation before a long run.');
       while(qty>0){
-        const size=Math.min(qty,cap), path=name+(internal(w,d)&&size>1?'-CENTER-EXPERIMENTAL':'')+'-SOLID-'+size+'up'+(anchors&&size>1?'-ANCHORS':'')+'.3mf';
+        const size=Math.min(qty,cap), path=name+(internal(w,d)&&size>1?'-CENTER-EXPERIMENTAL':'')+'-SOLID-'+size+'up'+(size>1?anchorTag(anchors):'')+'.3mf';
         if(!counts.has(path))files['X2D/'+path]=await stack(w,d,size,anchors);
         counts.set(path,1+(counts.get(path)||0));qty-=size;
       }
@@ -257,5 +294,5 @@ globalThis.R05 = (() => {
     return zip(files);
   }
   const solids=objects=>project(objects,'tile',false); // plain PLA parts on one bed
-  return {solids,anchorMesh,internal,keyLimit,capacity,combine,canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
+  return {insideAnchorMesh,anchorTag,tested,tileEstimate,keyEstimate,solids,anchorMesh,internal,keyLimit,capacity,combine,canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
 })();

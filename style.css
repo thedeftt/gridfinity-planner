@@ -119,8 +119,8 @@ code { background: var(--surface-3); padding: 0 4px; border-radius: 4px; font-si
 .front { font-size: 7px; fill: var(--text-3); text-anchor: middle; letter-spacing: 2px; font-weight: 600; }
 .plate rect { fill: transparent; stroke: var(--plate); stroke-width: 1.4; stroke-dasharray: 5 3; }
 .plate text { font-size: 9px; fill: var(--plate); font-weight: 600; }
-.plate.done rect { stroke: var(--ok); stroke-dasharray: none; }
-.plate.done text { fill: var(--ok); }
+.plate.done rect { fill: color-mix(in srgb, var(--ok), transparent 62%); stroke: var(--ok); stroke-width: 3; stroke-dasharray: none; }
+.plate.done text { fill: var(--text); font-size: 15px; font-weight: 700; }
 .plate.sel rect { stroke: var(--accent); stroke-width: 2.6; }
 .plate { cursor: pointer; }
 .bin { cursor: grab; }
@@ -441,3 +441,9 @@ body.dropping::after { content: "Drop STL / 3MF to import, or a .json plan"; pos
 .spc-switch button { padding: 4px 10px; cursor: pointer; white-space: nowrap; }
 .spc-list { margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .spc-list li { padding: 2px 0; }
+.key-adv { margin: 6px 0 10px; }
+.key-adv summary { cursor: pointer; font-size: 12.5px; color: var(--text-2); }
+.key-adv[open] summary { margin-bottom: 8px; }
+.key-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.key-line.done { opacity: .7; }
+.badge.ok { background: color-mix(in srgb, var(--ok), transparent 80%); color: var(--ok); }
