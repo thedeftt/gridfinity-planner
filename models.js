@@ -201,7 +201,7 @@ globalThis.R05 = (() => {
     return {groups:[...groups.values()],qty,done,seams:[],drawers};
   }
   function canStack(w,d){return Math.min(w,d)<=4 || (w===5 && d===5);}
-  async function kit(layout,max,mat,index,left=false,done=0,allow=false,anchors=false) {
+  async function kit(layout,max,mat,index,left=false,done=0,allow=false,anchors=false,spacers=null) {
     const files={}, counts=new Map(), letter='ABC'[index];
     const lines=['R05   /   Baseplate and connector kit','42 mm pitch. Tile height 4.2 mm. Print at 100% scale.',
       'Open each 3MF as a project in Bambu Studio for X2D 0.4 mm and slice it.',
@@ -239,6 +239,11 @@ globalThis.R05 = (() => {
         counts.set(path,1+(counts.get(path)||0));qty-=size;
       }
     }
+    if(spacers?.qty){
+      lines.push(...spacers.sizes);
+      Object.assign(files,spacers.files);
+      for(const path of spacers.prints)counts.set(path,1);
+    }
     lines.push('','PRINT EACH X2D PROJECT THIS MANY TIMES');
     for(const [path,amount] of counts)lines.push(amount+' x '+path);
     if(layout.drawers)for(const row of layout.drawers){
@@ -247,6 +252,7 @@ globalThis.R05 = (() => {
     }
     else lines.push('','SEAM MAP / full grid, P numbers match planner');
     for(const s of layout.seams)lines.push('P'+s.a+' to P'+s.b+'   '+(s.qty?s.qty+' keys':'no pocket on one-cell edge'));
+    if(spacers?.qty)lines.push('','SPACERS / loose strips, no keys. Test one for fit before printing the rest',...spacers.lines.slice(1));
     files['START HERE.txt']=text(lines.join('\r\n'));
     return zip(files);
   }

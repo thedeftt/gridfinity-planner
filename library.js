@@ -1,5 +1,5 @@
 /* Model downloads do not change the plan. Counts only change on explicit user input. */
-globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selected,measured=[],track,drawerMode}) {
+globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selected,measured=[],track,drawerMode,spacers=null,bedDepth=250}) {
   const M=R05, L=M.layout(plates);
   const valid=dr && !dr.placeholder && !dr.fromSpec && settings.grid===42 && plates.length && L.groups.every(g=>Math.max(g.w,g.d)<=M.limit);
   const opts=(arr)=>arr.map((s,i)=>'<option value="'+(i+1)+'">'+s+'</option>').join('');
@@ -39,7 +39,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
       ${valid||measured.length?`<label class="field">Build kit for<select id="target">${valid?'<option value="drawer">'+esc(dr.name)+'</option>':''}${measured.length?'<option value="batch">All measured drawers ('+measured.length+')</option>':''}</select></label><div id="kit-list"></div>
       <div class="grid2"><label class="field">Keys<select id="dm"><option>PETG</option><option>PLA</option><option value="TPU">TPU 95A</option></select></label><label class="field">Fit per side<select id="df"></select></label></div>
       <div class="grid2"><label class="field">Max tiles per plate<select id="dn">${heights}</select></label><label class="field">Include<select id="scope"><option value="all">Entire grid</option><option value="left">Remaining only</option></select></label></div>
-      <label id="center-label"><input type="checkbox" id="dc"> Experimental 6×5 center tower · up to 9</label><label class="check small-check" id="kit-anchor-label"><input type="checkbox" id="da"> Experimental corner anchors on stacks: snap-off posts that keep the corners flat</label><p id="kit-note" class="lib-note"></p><div class="lib-row"><b>Baseplates + keys</b><button class="btn primary" data-file="kit">Download ZIP</button></div>
+      <label id="center-label"><input type="checkbox" id="dc"> Experimental 6×5 center tower · up to 9</label><label class="check small-check" id="kit-anchor-label"><input type="checkbox" id="da"> Experimental corner anchors on stacks: snap-off posts that keep the corners flat</label><div><label class="check small-check" id="spacer-label"><input type="checkbox" id="ds" checked> Include spacers</label></div><p id="kit-note" class="lib-note"></p><div class="lib-row"><b id="kit-title"></b><button class="btn primary" data-file="kit">Download ZIP</button></div>
       <p class="small muted">Includes full-size STLs, reusable X2D projects and a quantity list. Bins and imported parts are separate. Downloads never mark parts printed.</p>`:`<p class="lib-note">${reason}</p>`}
     </section>
     <p class="lib-foot">3MF projects · Bambu Lab X2D, 0.4 mm, textured PEI. Open as a project and slice. Check for zero sparse infill, at each joint (21/24, then every 23 layers). Use STL for other printers.</p>
@@ -56,6 +56,11 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
       const mat=val(prefix+'m');
       $('#'+prefix+'f').innerHTML=M.fit[mat].map((n,i)=>'<option value="'+i+'">'+'ABC'[i]+' · '+n.toFixed(2)+' mm '+(mat==='TPU'?'press fit':'clearance')+'</option>').join('')+(prefix==='k'?'<option value="3">A/B/C test set</option>':'');
       $('#'+prefix+'f').value=prefix==='k'?'3':'1';
+    }
+    function kitSpacers(){
+      if(!$('#ds').checked)return null;
+      const rows=val('target')==='batch'?measured.map(r=>r.spacers):[spacers];
+      return Spacers.kit(rows.filter(Boolean),bedDepth,val('scope')==='left');
     }
     function update(){
       const w=num('tw'),d=num('td'),cap=M.capacity(w,d,true),single=cap===1;
@@ -95,12 +100,20 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
         return '<div class="lib-row"><b>'+name+' · '+q+'</b><span>'+(packs.join(' + ')||'Done')+'</span>'+(g?'<button class="btn small" data-size="'+g.w+'x'+g.d+'">View</button>':'')+'</div>';
       };
       $('#kit-list').innerHTML=list.groups.map(g=>row(g.w+'×'+g.d,left?g.left:g.total,Math.min(num('dn'),M.capacity(g.w,g.d,allow)),g)).join('')+row('Keys',count,M.keyLimit(val('dm')));
+      const strips=kitSpacers(), some=(pooled?measured.map(r=>r.spacers):[spacers]).some(r=>r?.strips.length);
+      $('#spacer-label').hidden=!some;
+      $('#kit-title').textContent='Baseplates + keys'+(some&&strips?' + spacers':'');
+      if(some&&strips){
+        jobs+=strips.prints.length;
+        $('#kit-list').insertAdjacentHTML('beforeend','<div class="lib-row"><b>Spacers · '+strips.qty+'</b><span>'+(strips.qty?strips.prints.length+(strips.prints.length===1?' print':' prints')+(pooled?'':spacers.corner?' · 2 sides':' · all around'):'Done')+'</span></div>');
+      }
       const invalid=list.groups.some(g=>g.w>M.limit||g.d>M.limit);
       const center=list.groups.some(g=>M.internal(g.w,g.d))&&num('dn')>1;
       $('#center-label').hidden=!center;
       $('#kit-anchor-label').hidden=num('dn')===1;
       $('#kit-note').textContent=invalid?'Reduce the maximum tile size to 6.':jobs+' print jobs. '+(pooled?'Rotated sizes pooled. Per-drawer quantities in ZIP. ':'')+(center?(allow?warning:'6×5 prints singly unless enabled above. '):'')+(list.groups.some(g=>g.w*g.d===36)?' 6×6 prints singly.':'')+(list.seams.some(e=>!e.qty)?' One-cell seams have no socket.':'');
       if(jobs&&!invalid)$('#kit-note').textContent+=complete?' Estimated '+Math.floor(seconds/3600)+'h '+Math.floor(seconds/60%60)+'m, '+Math.round(pla)+' g PLA + '+Math.round(petg)+' g PETG.':' Slice for time and filament estimates.';
+      if(strips?.qty&&!invalid)$('#kit-note').textContent+=' Spacers are extra: about '+Math.round(strips.grams)+' g PLA.';
       $('[data-file="kit"]').disabled=invalid||!jobs;
     }
     function select(w,d){$('#tw').value=w;$('#td').value=d;update();page('tile');}
@@ -140,10 +153,10 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
         }
         if(file==='kit'&&val('target')==='batch'){
           name='R05-measured-drawers.zip';
-          data=await M.kit(batch,num('dn'),val('dm'),num('df'),val('scope')==='left',batch.done,$('#dc').checked,$('#da').checked);
+          data=await M.kit(batch,num('dn'),val('dm'),num('df'),val('scope')==='left',batch.done,$('#dc').checked,$('#da').checked,kitSpacers());
         }else if(file==='kit'&&valid){
           name='R05-'+dr.name.replace(/[^a-z0-9]+/gi,'-')+'-grid.zip';
-          data=await M.kit(L,num('dn'),val('dm'),num('df'),val('scope')==='left',track.done,$('#dc').checked,$('#da').checked);
+          data=await M.kit(L,num('dn'),val('dm'),num('df'),val('scope')==='left',track.done,$('#dc').checked,$('#da').checked,kitSpacers());
         }
         const a=document.createElement('a');
         a.download=name;a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));

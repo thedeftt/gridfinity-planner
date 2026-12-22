@@ -62,5 +62,34 @@ globalThis.Spacers = (() => {
       return R05.stl({ v, f });
     });
   }
-  return { layout, box, beds, files, height };
+  /* Spacers for a kit ZIP. rows: [{ name, file, corner, strips, printed }], one per drawer.
+     Returns the files by path, how often to print each project, guide lines and totals. */
+  function kit(rows, bedDepth, left) {
+    const out = { files: {}, prints: [], lines: [], qty: 0, grams: 0 }, sizes = new Map(), used = new Set();
+    for (const r of rows) {
+      if (!r.strips.length || (left && r.printed)) continue;
+      let file = r.file;
+      for (let i = 2; used.has(file); i++) file = r.file + '-' + i;
+      used.add(file);
+      const list = files(r.strips, bedDepth, false);
+      list.forEach((data, i) => {
+        const path = file + (list.length > 1 ? '-' + (i + 1) : '') + '.3mf';
+        out.files['X2D/' + path] = data; out.prints.push(path);
+      });
+      const own = new Map();
+      for (const s of r.strips) {
+        const id = 'Spacer-' + s.len + 'x' + s.thick;
+        sizes.set(id, 1 + (sizes.get(id) || 0));
+        if (!out.files['STL/' + id + '.stl']) out.files['STL/' + id + '.stl'] = R05.stl(box(s.len, s.thick));
+        const k = s.side + ': ' + id;
+        own.set(k, 1 + (own.get(k) || 0));
+        out.qty++; out.grams += s.len * s.thick * height * 0.00124;
+      }
+      out.lines.push('', r.name + (r.corner ? ' / tiles in the back-left corner, strips on the right and front' : ' / tiles centered, strips on all 4 sides'),
+        ...[...own].map(([k, n]) => n + ' x ' + k));
+    }
+    out.sizes = [...sizes].map(([id, n]) => n + ' x ' + id);
+    return out;
+  }
+  return { layout, box, beds, files, kit, height };
 })();

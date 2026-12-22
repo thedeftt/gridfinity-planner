@@ -784,7 +784,7 @@
     const total = groups.reduce((a, g) => a + g.total, 0), done = groups.reduce((a, g) => a + g.done, 0);
     const kp = keyProgress(dr, platesOf(dr));
     let h = '<div class="pbar"><div class="pbar-head"><b>Baseplates to print</b><span class="muted">' + done + ' of ' + total + ' done</span>' +
-      '<span class="spacer"></span><button class="btn small" data-act="drawer-kit" title="ZIP with every tile, the keys and a printing guide">Whole drawer kit…</button></div><div class="pbar-rows">';
+      '<span class="spacer"></span><button class="btn small" data-act="drawer-kit" title="ZIP with every tile, the keys, the spacers and a printing guide">Whole drawer kit…</button></div><div class="pbar-rows">';
     groups.forEach(g => {
       const left = g.total - g.done, first = g.plates.find(p => !p.printed) || g.plates[0];
       const pct = Math.round(g.done / g.total * 100);
@@ -830,10 +830,15 @@
     const id = spacersOf(dr).id;
     change(() => { dr.spacersPrinted = Object.assign({}, dr.spacersPrinted, { [id]: on }); });
   }
+  const spacerFile = (dr, prefix) => 'Spacers-' + (((prefix || '') + dr.name).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'drawer') + (dr.align === 'corner' ? '-2-sides' : '-all-around');
+  function spacerKitRow(dr, box) { // what the drawer kit needs to know about this drawer's spacers
+    const sp = spacersOf(dr);
+    return { name: (box ? box.name + ' / ' : '') + dr.name, file: spacerFile(dr, box ? box.name + ' ' : ''), corner: dr.align === 'corner', strips: sp.strips, printed: sp.printed };
+  }
   function spacerDownload(dr, stl) {
     try {
       const sp = spacersOf(dr), ext = stl ? '.stl' : '-X2D.3mf';
-      const base = 'Spacers-' + (dr.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'drawer') + (dr.align === 'corner' ? '-2-sides' : '-all-around');
+      const base = spacerFile(dr);
       const out = window.Spacers.files(sp.strips, bedDepth(), stl);
       const one = out.length === 1;
       saveBytes(one ? base + ext : base + '.zip', one ? out[0] : window.R05.zip(Object.fromEntries(out.map((b, i) => [base + '-' + (i + 1) + ext, b]))));
@@ -1434,7 +1439,7 @@
       '<li><b>Place bins.</b> On the right, pick a size (and height) or one of your own parts, then click in the grid. Keep clicking to place more. <b>R</b> rotates, <b>Esc</b> stops. <b>Fill gaps</b> fills every empty spot with the selected size.</li>' +
       '<li><b>Your own designs.</b> <b>Import STL / 3MF</b> (or drop files on the window). The footprint is read from the model; check it and click to place. The tool draws your model&#39;s real shape — from above in the grid, and on all sides in 3D. Pictures stay in this browser and go along in <b>Export</b> files (not in share links).</li>' +
       '<li><b>Labels.</b> Click a bin to select it, type a label. Double-click a bin to jump straight to its label. Drag to move.</li>' +
-      '<li><b>Printing baseplates.</b> Above each drawer, <b>Baseplates to print</b> lists every tile size with how many are done. Hit <b>Print…</b> (or click any P tile in the grid), pick how many tiles go in one print — 1 flat, or a stack that peels apart — and download the X2D file. When the print is done, hit <b>mark done</b> or <b>+1 done</b>. <b>Whole drawer kit</b> grabs everything at once, keys included.</li>' +
+      '<li><b>Printing baseplates.</b> Above each drawer, <b>Baseplates to print</b> lists every tile size with how many are done. Hit <b>Print…</b> (or click any P tile in the grid), pick how many tiles go in one print — 1 flat, or a stack that peels apart — and download the X2D file. When the print is done, hit <b>mark done</b> or <b>+1 done</b>. <b>Whole drawer kit</b> grabs everything at once, keys and spacers included.</li>' +
       '<li><b>Printing bins.</b> Striped = not printed yet, solid = printed. Tick bins off in the panel, press <b>P</b>, or use the <b>Print list</b> tab to see what is left per drawer, toolbox, or everything.</li>' +
       '<li><b>Saving.</b> Everything saves in this browser automatically. <b>Export</b> makes a backup file; <b>Share</b> gives a file or link for someone else.</li></ol>',
       [{ label: 'Got it', cls: 'primary', primary: true }]);
@@ -1478,10 +1483,11 @@
         const selected=w&&d ? {w,d} : plates.find(p=>ui.sel?.type==='plate' && p.key===ui.sel.key);
         const measured=S().grid===42?plan.toolboxes.flatMap(box=>box.drawers.filter(d=>!d.placeholder&&!d.fromSpec).map(d=>{
           const list=platesOf(d);
-          return {name:box.name+' / '+d.name,layout:R05.layout(list),done:keyProgress(d,list).done};
+          return {name:box.name+' / '+d.name,layout:R05.layout(list),done:keyProgress(d,list).done,spacers:spacerKitRow(d,box)};
         })).filter(row=>row.layout.groups.length):[];
         return modelLibrary({modal,esc,measured,dr:active,settings:S(),plates,selected,
-          track:active?keyProgress(active,plates):null,drawerMode:act==='drawer-kit',startPage:el.dataset.page});
+          track:active?keyProgress(active,plates):null,drawerMode:act==='drawer-kit',startPage:el.dataset.page,
+          spacers:active?spacerKitRow(active):null,bedDepth:bedDepth()});
       }
       case 'key-plus': case 'key-minus': {
         if(!dr)return;

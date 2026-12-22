@@ -68,6 +68,16 @@ require('../models/R05/profiles.js');require('../models/R05/keys.js');require('.
  const left=fflate.unzipSync(await R05.kit(l,3,'PETG',1,true,10));
  assert(!Object.keys(left).some(k=>k.includes('5x5')));
  assert(Object.keys(left).some(k=>k.includes('70pcs')));
+ // Kit with spacers: every strip listed, printed drawers skipped in a remaining-only kit, same names kept apart.
+ const G={g:42,cols:25,rows:13,lx:7.3,ly:9.6,ox:0,oy:0}, strips=Spacers.layout(G,1057.3,555.6,true,250).strips;
+ const row={name:'Top',file:'Spacers-Top',corner:true,strips,printed:false}, extra=Spacers.kit([row,{...row}],250,false);
+ assert.equal(extra.qty,16);assert.deepEqual(extra.prints,['Spacers-Top.3mf','Spacers-Top-2.3mf']);
+ assert.equal(Spacers.kit([{...row,printed:true}],250,true).qty,0);
+ const full=fflate.unzipSync(await R05.kit(l,3,'PETG',1,false,0,false,false,Spacers.kit([row],250,false)));
+ const text=fflate.strFromU8(full['START HERE.txt']);
+ assert(full['X2D/Spacers-Top.3mf']&&full['STL/Spacer-211.26x9.1.stl']);
+ assert.match(text,/1 x Spacers-Top.3mf/);assert.match(text,/5 x front: Spacer-211.26x9.1/);
+ assert.equal(Object.keys(full).length,Object.keys(kit).length+3);
  console.log(Object.keys(kit));
  if(process.argv[2]){
  for(const [name,data] of Object.entries(kit))if(name.endsWith('.3mf'))fs.writeFileSync(process.argv[2]+'/'+name.slice(4),data);
