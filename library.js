@@ -17,6 +17,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
         <div id="tile-view"></div>
         <div><div class="grid2"><label class="field">Width<select id="tw">${sizes}</select></label><label class="field">Depth<select id="td">${sizes}</select></label></div>
         <label class="field">Tiles per 3MF<select id="tn">${heights}</select></label>
+        <label class="check small-check" id="anchor-label"><input type="checkbox" id="ta" checked> Corner anchors: snap-off posts that keep the corners flat</label>
         <p id="tile-size"></p></div>
       </div>
       <p class="lib-note" id="tile-note"></p>
@@ -38,7 +39,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
       ${valid||measured.length?`<label class="field">Build kit for<select id="target">${valid?'<option value="drawer">'+esc(dr.name)+'</option>':''}${measured.length?'<option value="batch">All measured drawers ('+measured.length+')</option>':''}</select></label><div id="kit-list"></div>
       <div class="grid2"><label class="field">Keys<select id="dm"><option>PETG</option><option>PLA</option><option value="TPU">TPU 95A</option></select></label><label class="field">Fit per side<select id="df"></select></label></div>
       <div class="grid2"><label class="field">Max tiles per plate<select id="dn">${heights}</select></label><label class="field">Include<select id="scope"><option value="all">Entire grid</option><option value="left">Remaining only</option></select></label></div>
-      <label id="center-label"><input type="checkbox" id="dc"> Experimental 6×5 center tower · up to 9</label><p id="kit-note" class="lib-note"></p><div class="lib-row"><b>Baseplates + keys</b><button class="btn primary" data-file="kit">Download ZIP</button></div>
+      <label id="center-label"><input type="checkbox" id="dc"> Experimental 6×5 center tower · up to 9</label><label class="check small-check" id="kit-anchor-label"><input type="checkbox" id="da" checked> Corner anchors on stacks: snap-off posts that keep the corners flat</label><p id="kit-note" class="lib-note"></p><div class="lib-row"><b>Baseplates + keys</b><button class="btn primary" data-file="kit">Download ZIP</button></div>
       <p class="small muted">Includes full-size STLs, reusable X2D projects and a quantity list. Bins and imported parts are separate. Downloads never mark parts printed.</p>`:`<p class="lib-note">${reason}</p>`}
     </section>
     <p class="lib-foot">3MF projects · Bambu Lab X2D, 0.4 mm, textured PEI. Open as a project and slice. Check for zero sparse infill, at each joint (21/24, then every 23 layers). Use STL for other printers.</p>
@@ -61,6 +62,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
       if(num('tn')>cap)$('#tn').value=cap;
       for(const opt of $('#tn').options)opt.disabled=Number(opt.value)>cap;
       const n=num('tn');
+      $('#anchor-label').hidden=n===1;
       $('#tile-size').textContent=w*42+' × '+d*42+' × '+(n*4.6-.4).toFixed(1)+' mm';
       const rects=Array.from({length:w*d},(_,i)=>'<rect x="'+(i%w*42+1.9)+'" y="'+(Math.floor(i/w)*42+1.9)+'" width="38.2" height="38.2" rx="3.5" fill="var(--surface-2)"/>').join('');
       $('#tile-view').innerHTML='<svg viewBox="0 0 '+w*42+' '+d*42+'" aria-label="'+w+' by '+d+' grid"><rect width="100%" height="100%" fill="currentColor" rx="4"/>'+rects+'</svg>';
@@ -96,6 +98,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
       const invalid=list.groups.some(g=>g.w>M.limit||g.d>M.limit);
       const center=list.groups.some(g=>M.internal(g.w,g.d))&&num('dn')>1;
       $('#center-label').hidden=!center;
+      $('#kit-anchor-label').hidden=num('dn')===1;
       $('#kit-note').textContent=invalid?'Reduce the maximum tile size to 6.':jobs+' print jobs. '+(pooled?'Rotated sizes pooled. Per-drawer quantities in ZIP. ':'')+(center?(allow?warning:'6×5 prints singly unless enabled above. '):'')+(list.groups.some(g=>g.w*g.d===36)?' 6×6 prints singly.':'')+(list.seams.some(e=>!e.qty)?' One-cell seams have no socket.':'');
       if(jobs&&!invalid)$('#kit-note').textContent+=complete?' Estimated '+Math.floor(seconds/3600)+'h '+Math.floor(seconds/60%60)+'m, '+Math.round(pla)+' g PLA + '+Math.round(petg)+' g PETG.':' Slice for time and filament estimates.';
       $('[data-file="kit"]').disabled=invalid||!jobs;
@@ -124,7 +127,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
         const w=num('tw'),d=num('td'),n=num('tn'),mat=val('km'),i=num('kf');
         let name,data;
         if(file==='tile-stl'){name='R05-'+w+'x'+d+'.stl';data=M.stl(await M.tile(w,d));}
-        if(file==='tile-3mf'){name='R05-'+w+'x'+d+(M.internal(w,d)&&n>1?'-CENTER-EXPERIMENTAL':'')+'-SOLID-'+n+'up-X2D.3mf';data=await M.stack(w,d,n);}
+        if(file==='tile-3mf'){name='R05-'+w+'x'+d+(M.internal(w,d)&&n>1?'-CENTER-EXPERIMENTAL':'')+'-SOLID-'+n+'up'+(n>1&&$('#ta').checked?'-ANCHORS':'')+'-X2D.3mf';data=await M.stack(w,d,n,$('#ta').checked);}
         if(file==='key-stl'){
           name='R05-'+mat+'-'+('ABC'[i]||'ABC')+(i===3?'.zip':'.stl');
           data=i===3?M.zip(Object.fromEntries([0,1,2].map(k=>[mat+'-'+'ABC'[k]+'.stl',M.key(mat,k)]))):M.key(mat,i);
@@ -137,10 +140,10 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
         }
         if(file==='kit'&&val('target')==='batch'){
           name='R05-measured-drawers.zip';
-          data=await M.kit(batch,num('dn'),val('dm'),num('df'),val('scope')==='left',batch.done,$('#dc').checked);
+          data=await M.kit(batch,num('dn'),val('dm'),num('df'),val('scope')==='left',batch.done,$('#dc').checked,$('#da').checked);
         }else if(file==='kit'&&valid){
           name='R05-'+dr.name.replace(/[^a-z0-9]+/gi,'-')+'-grid.zip';
-          data=await M.kit(L,num('dn'),val('dm'),num('df'),val('scope')==='left',track.done,$('#dc').checked);
+          data=await M.kit(L,num('dn'),val('dm'),num('df'),val('scope')==='left',track.done,$('#dc').checked,$('#da').checked);
         }
         const a=document.createElement('a');
         a.download=name;a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));

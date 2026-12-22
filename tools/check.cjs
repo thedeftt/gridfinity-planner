@@ -23,6 +23,15 @@ require('../models/R05/profiles.js');require('../models/R05/keys.js');require('.
  const meta=fflate.strFromU8(center['Metadata/model_settings.config']);
  assert.equal(meta.match(/PETG separator/g).length,8);
  assert.equal(meta.match(/PLA tile/g).length,9);
+ // Corner anchors: one more part, closed, inside the tile's footprint, and none on a single tile.
+ const part=async(...a)=>fflate.strFromU8(fflate.unzipSync(await R05.stack(...a))['Metadata/model_settings.config']).match(/Corner anchors/g);
+ assert.equal((await part(5,4,3,true)).length,1);
+ assert.equal(await part(5,4,3),null);
+ assert.equal(await part(5,4,1,true),null);
+ const mesh=R05.anchorMesh(4,5,3), edges=new Map();
+ for(let i=0;i<mesh.f.length;i+=3)for(let j=0;j<3;j++){const a=mesh.f[i+j],b=mesh.f[i+(j+1)%3];edges.set(a+'/'+b,(edges.get(a+'/'+b)||0)+1);}
+ for(const [e,n] of edges){assert.equal(n,1);assert.equal(edges.get(e.split('/').reverse().join('/')),1);}
+ for(let i=0;i<mesh.v.length;i+=3)assert(Math.abs(mesh.v[i])<84&&Math.abs(mesh.v[i+1])<105&&mesh.v[i+2]>=0&&mesh.v[i+2]<=9.8+1e-9);
  const plates=[5,4,4].flatMap((d,i)=>Array.from({length:5},(_,j)=>({w:5,d,x:j*5,y:[0,5,9][i],n:i*5+j+1,printed:i===0})));
  const l=R05.layout(plates);
  assert.equal(l.qty,80);assert.equal(l.seams.length,22);

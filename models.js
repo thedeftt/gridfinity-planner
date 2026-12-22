@@ -131,7 +131,37 @@ globalThis.R05 = (() => {
     }
     return zip(files);
   }
-  async function stack(w,d,count) {
+  // Snap-off posts that hold down the corners of every stacked tile. They stand inside the corner cells, so they
+  // need no room around the tile. One post per corner runs up from the bed, with a tab into the first three layers
+  // of each tile above the first.
+  function anchorMesh(w,d,count) {
+    const v=[],f=[];
+    const wall=3.35, size=4, foot=9; // post and foot start 1.2 mm off the straight inner walls
+    const nose=wall*Math.SQRT2;
+    function prism(pts,z0,z1) {
+      const area=pts.reduce((a,[x,y],i)=>{const [p,q]=pts[(i+1)%pts.length];return a+x*q-p*y;},0);
+      if(area<0) pts=[...pts].reverse();
+      const n=pts.length, o=v.length/3;
+      for(const z of [z0,z1]) for(const [x,y] of pts) v.push(x,y,z);
+      for(let i=1;i<n-1;i++) f.push(o,o+i+1,o+i, o+n,o+n+i,o+n+i+1);
+      for(let i=0;i<n;i++){const j=(i+1)%n;f.push(o+i,o+j,o+n+j, o+i,o+n+j,o+n+i);}
+    }
+    for(const sx of [-1,1]) for(const sy of [-1,1]) {
+      // Distances from the tile's two edges, inward.
+      const at=(a,b)=>[sx*(w*pitch/2-a),sy*(d*pitch/2-b)];
+      const box=(a,b,z0,z1)=>prism([at(a,a),at(b,a),at(b,b),at(a,b)],z0,z1);
+      box(wall,wall+foot,0,.4);
+      box(wall,wall+size,0,(count-1)*4.6+.6);
+      for(let i=1;i<count;i++) {
+        // Along the diagonal: upright tiles start with their wide bottom, flipped ones with their narrow rim.
+        const face=i%2?2.23:3.72;
+        const p=(along,across)=>at((along-across)/Math.SQRT2,(along+across)/Math.SQRT2);
+        prism([p(face-.4,-.25),p(face,-.25),p(nose+1,-.9),p(nose+1,.9),p(face,.25),p(face-.4,.25)],i*4.6,i*4.6+.6);
+      }
+    }
+    return {v,f};
+  }
+  async function stack(w,d,count,anchors=false) {
     check(w,d);
     if(!Number.isInteger(count)||count<1||count>capacity(w,d,true))throw Error('Unsupported stack height for this tile.');
     if(count>1 && w>d) [w,d]=[d,w];
@@ -143,6 +173,7 @@ globalThis.R05 = (() => {
       if(i)parts.push({mesh:i%2?rim:foot,z:z-.4,tool:2,name:'PETG separator '+i});
       parts.push({mesh:base,z:z+(i%2?4.2:0),sign:i%2?-1:1,name:'PLA tile '+(i+1)});
     }
+    if(anchors&&count>1)parts.push({mesh:anchorMesh(w,d,count),name:'Corner anchors'});
     return project([{label:rev+' '+w+'x'+d+' solid x'+count+(center?' CENTER experimental':''),x:count===1||center?128:w===5?137:108,y:count>1&&w===5&&d===5?109:128,parts}],'tile',count>1,w===5?140:219,center);
   }
   function keys(mat,list){
@@ -170,13 +201,14 @@ globalThis.R05 = (() => {
     return {groups:[...groups.values()],qty,done,seams:[],drawers};
   }
   function canStack(w,d){return Math.min(w,d)<=4 || (w===5 && d===5);}
-  async function kit(layout,max,mat,index,left=false,done=0,allow=false) {
+  async function kit(layout,max,mat,index,left=false,done=0,allow=false,anchors=false) {
     const files={}, counts=new Map(), letter='ABC'[index];
     const lines=['R05   /   Baseplate and connector kit','42 mm pitch. Tile height 4.2 mm. Print at 100% scale.',
       'Open each 3MF as a project in Bambu Studio for X2D 0.4 mm and slice it.',
       'Use the STL files instead for other printers. Each STL is one part.',
       'Stack: PLA main, PETG auxiliary. Two 0.2 mm PETG layers per separator.',
       'Check Preview for zero sparse infill. Check solid PLA at layers 21/24, then every 23 layers at each joint.',
+      ...(anchors?['Stacks have a snap-off post inside each corner cell. Break the posts off before you separate the tiles, and trim what is left in the corners.']:[]),
       'Allow to cool, peel separators, then install keys from underneath.',
       'Flat key face toward drawer floor. Flared arms go across the seam.',
       'Keys: '+mat+' '+letter+' / '+fit[mat][index].toFixed(2)+' mm '+(mat==='TPU'?'interference per side. Use external 95A feed.':'clearance per side.'),
@@ -191,8 +223,8 @@ globalThis.R05 = (() => {
       const cap=Math.min(max,capacity(w,d,allow));
       if(internal(w,d)&&cap>1&&qty>1)lines.push('Experimental internal prime tower. Check clearance in Preview. Test separation before a long run.');
       while(qty>0){
-        const size=Math.min(qty,cap), path=name+(internal(w,d)&&size>1?'-CENTER-EXPERIMENTAL':'')+'-SOLID-'+size+'up.3mf';
-        if(!counts.has(path))files['X2D/'+path]=await stack(w,d,size);
+        const size=Math.min(qty,cap), path=name+(internal(w,d)&&size>1?'-CENTER-EXPERIMENTAL':'')+'-SOLID-'+size+'up'+(anchors&&size>1?'-ANCHORS':'')+'.3mf';
+        if(!counts.has(path))files['X2D/'+path]=await stack(w,d,size,anchors);
         counts.set(path,1+(counts.get(path)||0));qty-=size;
       }
     }
@@ -218,5 +250,5 @@ globalThis.R05 = (() => {
     files['START HERE.txt']=text(lines.join('\r\n'));
     return zip(files);
   }
-  return {internal,keyLimit,capacity,combine,canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
+  return {anchorMesh,internal,keyLimit,capacity,combine,canStack,kit,tile,stl,stack,keys,key,layout,rev,fit,limit,pitch,thickness,zip,text};
 })();
