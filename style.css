@@ -402,3 +402,32 @@ body.dropping::after { content: "Drop STL / 3MF to import, or a .json plan"; pos
 .d-body:has(.lib-head)>* {flex-shrink:0}
 .lib-tabs {flex-wrap:wrap}
 #center-label input {width:auto}
+
+/* baseplate printing: per-drawer bar + tile panel */
+.pbar { margin: 0 0 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.pbar-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.pbar-head .spacer { flex: 1; }
+.pbar-rows { display: flex; flex-direction: column; gap: 4px; }
+.pbar-row { display: grid; grid-template-columns: 56px 64px 1fr auto auto; align-items: center; gap: 10px; padding: 3px 6px; border-radius: 7px; }
+.pbar-row:hover { background: var(--surface-2); }
+.pbar-row.done { opacity: .6; }
+.pbar-row.done .muted, .pbar-row.keys button:last-child { justify-self: end; }
+.pbar-size { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pbar-cnt { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.pbar-meter { height: 6px; background: var(--surface-2); border-radius: 9px; overflow: hidden; min-width: 60px; }
+.pbar-meter i { display: block; height: 100%; background: var(--ok); border-radius: 9px; }
+.pbar-tip { margin-top: 6px; }
+.plate-ins { width: 290px; }
+.plate-ins .size-count { font-size: 12.5px; color: var(--text-2); }
+.plate-ins .ins-label { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: -4px; }
+.stack-pick { display: flex; flex-wrap: wrap; gap: 4px; }
+.stack-pick button { min-width: 30px; padding: 4px 0; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface); font-weight: 600; cursor: pointer; color: var(--text); }
+.stack-pick button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stack-info { line-height: 1.35; }
+.btn.wide { width: 100%; justify-content: center; }
+.warn-box { font-size: 12px; padding: 7px 9px; border-radius: 8px; background: color-mix(in srgb, #f0a020, transparent 85%); border: 1px solid color-mix(in srgb, #f0a020, transparent 55%); }
+.plate.hl rect { fill: color-mix(in srgb, var(--accent), transparent 72%) !important; stroke: var(--accent) !important; }
+@media (max-width: 800px) { .pbar-row { grid-template-columns: 44px 52px 1fr; } .pbar-row button { grid-column: span 1; } }
+.stack-pick button.extra:not(.on) { border-style: dashed; color: var(--text-3); }
+.plate-ins { max-height: calc(100% - 24px); overflow-y: auto; }
+.pbar-rows { max-height: 190px; overflow-y: auto; }

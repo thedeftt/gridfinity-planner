@@ -1,5 +1,5 @@
 /* Model downloads do not change the plan. Counts only change on explicit user input. */
-globalThis.modelLibrary = function({modal,esc,dr,settings,plates,selected,measured=[],track,drawerMode}) {
+globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selected,measured=[],track,drawerMode}) {
   const M=R05, L=M.layout(plates);
   const valid=dr && !dr.placeholder && !dr.fromSpec && settings.grid===42 && plates.length && L.groups.every(g=>Math.max(g.w,g.d)<=M.limit);
   const opts=(arr)=>arr.map((s,i)=>'<option value="'+(i+1)+'">'+s+'</option>').join('');
@@ -104,7 +104,7 @@ globalThis.modelLibrary = function({modal,esc,dr,settings,plates,selected,measur
     fits('k');if($('#target')){fits('d');$('#dn').value='10';$('#scope').value='left';}
     const initial=selected|| (valid&&L.groups[0]) || {w:2,d:2};
     select(Math.min(6,initial.w),Math.min(6,initial.d));
-    if(drawerMode)page('drawer');
+    if(drawerMode)page('drawer');else if(startPage)page(startPage);
     dlg.addEventListener('change',ev=>{
       if(['km','dm'].includes(ev.target.id))fits(ev.target.id[0]);
       update();

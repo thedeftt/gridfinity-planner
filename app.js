@@ -555,6 +555,7 @@
     if (dr.placeholder) h += '<div class="notice">Estimated size — measure the inside of this drawer (width × depth × height) and hit <b>Enter measurements</b>. Inches are fine.</div>';
     else if (dr.fromSpec) h += '<div class="notice info">Size is from the product listing (' + (Math.round(dr.w / 25.4 * 10) / 10) + ' × ' + (Math.round(dr.d / 25.4 * 10) / 10) + ' × ' + (Math.round(dr.h / 25.4 * 10) / 10) + ' in). Measure the inside before printing baseplates — listings are often outside sizes.</div>';
     const arrive = ui.arrive; ui.arrive = false;
+    h += plateBar(dr);
     h += '<div class="editor-wrap' + (arrive ? ' arrive' : '') + '"><div class="editor" id="editor">' + editorSvg(dr) + '</div>' + inspector(dr) +
       '<div class="hint" id="hint">' + editorHint(dr) + '</div></div>';
     h += '<div class="legend"><span><i class="sw printed"></i>Printed</span><span><i class="sw todo"></i>Not printed yet</span><span><i class="sw plate"></i>Baseplate split (fits the ' + S().bedX + '×' + S().bedY + ' bed)</span><span><i class="sw spare"></i>Spare space</span>' +
@@ -588,7 +589,7 @@
     if (ui.showPlates) {
       platesOf(dr).forEach(p => {
         const sel = ui.sel && ui.sel.type === 'plate' && ui.sel.key === p.key;
-        s += '<g class="plate' + (p.printed ? ' done' : '') + (sel ? ' sel' : '') + '" data-plate="' + esc(p.key) + '"><rect x="' + (G.ox + p.x * g) + '" y="' + (G.oy + p.y * g) + '" width="' + p.w * g + '" height="' + p.d * g + '"/>' +
+        s += '<g class="plate' + (p.printed ? ' done' : '') + (sel ? ' sel' : '') + '" data-plate="' + esc(p.key) + '" data-size="' + sizeKey(p.w, p.d) + '"><rect x="' + (G.ox + p.x * g) + '" y="' + (G.oy + p.y * g) + '" width="' + p.w * g + '" height="' + p.d * g + '"/>' +
           '<text x="' + (G.ox + p.x * g + 4) + '" y="' + (G.oy + (p.y + p.d) * g - 4) + '">P' + p.n + ' ' + p.w + '×' + p.d + (p.printed ? ' ✓' : '') + '</text></g>';
       });
     }
@@ -646,10 +647,7 @@
     if (ui.sel.type === 'plate') {
       const p = platesOf(dr).find(x => x.key === ui.sel.key);
       if (!p) return '';
-      const g = S().grid;
-      return '<div class="inspector"><div class="ins-head"><b>Baseplate P' + p.n + '</b><button class="icon" data-act="deselect" title="Close">✕</button></div>' +
-        '<div class="ins-sub">' + p.w + ' × ' + p.d + ' units · ' + p.w * g + ' × ' + p.d * g + ' mm</div>' +
-        '<label class="check big"><input type="checkbox" data-act="plate-printed" data-key="' + esc(p.key) + '"' + (p.printed ? ' checked' : '') + '> Printed</label></div>';
+      return plateInspector(dr, p);
     }
     const b = dr.bins.find(x => x.id === ui.sel.id);
     if (!b) return '';
@@ -724,6 +722,90 @@
     for (let i = 1; i < w; i++) s += '<line x1="' + (1 + i * u) + '" y1="1" x2="' + (1 + i * u) + '" y2="' + (D + 1) + '" class="pl"/>';
     for (let j = 1; j < d; j++) s += '<line x1="1" y1="' + (1 + j * u) + '" x2="' + (W + 1) + '" y2="' + (1 + j * u) + '" class="pl"/>';
     return s + '</svg>';
+  }
+
+  /* ============================== BASEPLATE PRINTING (R05) ============================== */
+  const sizeKey = (w, d) => Math.max(w, d) + 'x' + Math.min(w, d);
+  const r05ok = () => window.R05 && S().grid === 42;
+  function sizeGroups(dr) { // this drawer's tiles grouped by size (rotations pooled)
+    const m = new Map();
+    platesOf(dr).forEach(p => {
+      const k = sizeKey(p.w, p.d);
+      if (!m.has(k)) m.set(k, { key: k, w: Math.max(p.w, p.d), d: Math.min(p.w, p.d), plates: [] });
+      m.get(k).plates.push(p);
+    });
+    return Array.from(m.values()).map(g => Object.assign(g, { total: g.plates.length, done: g.plates.filter(p => p.printed).length }))
+      .sort((a, b) => b.w * b.d - a.w * a.d);
+  }
+  function stackMax(w, d) { // how many of this size fit in one print
+    if (!r05ok()) return 1;
+    return Math.max(1, window.R05.capacity(w, d, !!ui.centerTower));
+  }
+  function stackInfo(n) { return n === 1 ? 'one tile, flat on the bed · PLA only' : n + ' tiles stacked in one print · ' + (n * 4.6 - 0.4).toFixed(1) + ' mm tall · needs PETG in the 2nd nozzle, peel apart after'; }
+  function plateInspector(dr, p) {
+    const g = S().grid, k = sizeKey(p.w, p.d);
+    const grp = sizeGroups(dr).find(x => x.key === k);
+    const left = grp.total - grp.done;
+    const cap = stackMax(p.w, p.d);
+    const want = clamp(ui.stackN || 1, 1, cap);
+    let h = '<div class="inspector plate-ins"><div class="ins-head"><b>Baseplate P' + p.n + ' · ' + p.w + '×' + p.d + '</b><button class="icon" data-act="deselect" title="Close">✕</button></div>' +
+      '<div class="ins-sub">' + p.w * g + ' × ' + p.d * g + ' mm · R05 interlocking tile</div>' +
+      '<label class="check big done-toggle"><input type="checkbox" data-act="plate-printed" data-key="' + esc(p.key) + '"' + (p.printed ? ' checked' : '') + '> ' + (p.printed ? 'Printed ✓' : 'Mark this tile printed') + '</label>' +
+      '<div class="size-count">This drawer needs <b>' + grp.total + '</b> of this size · <b>' + grp.done + '</b> printed' + (left ? ' · <b>' + left + '</b> to go' : ' ✓') + '</div>';
+    if (!r05ok()) return h + '<p class="small muted">Tile files need the 42 mm grid.</p></div>';
+    if (dr.placeholder || dr.fromSpec) h += '<div class="warn-box">Measure this drawer first: its size is ' + (dr.placeholder ? 'a guess' : 'from the spec sheet') + '. <button class="link" data-act="edit-drawer" data-tb="' + curTb().id + '" data-dr="' + dr.id + '">Enter measurements</button></div>';
+    h += '<div class="ins-label">Tiles in one print</div><div class="stack-pick">';
+    for (let n = 1; n <= Math.min(cap, 10); n++) h += '<button class="' + (n === want ? 'on' : '') + (n > Math.max(left, 1) ? ' extra' : '') + '" data-act="stack-n" data-n="' + n + '">' + n + '</button>';
+    h += '</div><div class="small muted stack-info">' + stackInfo(want) + (want > left ? '<br><b>' + (want - left) + ' more than this drawer needs</b> — use them in other drawers with this size.' : '') + '</div>';
+    const markN = Math.min(want, left);
+    if (window.R05.internal(p.w, p.d)) h += '<label class="check small-check"><input type="checkbox" data-act="center-tower"' + (ui.centerTower ? ' checked' : '') + '> Experimental: stack 6×5 with the tower inside a cell</label>';
+    h += '<button class="btn primary wide" data-act="plate-dl" data-w="' + p.w + '" data-d="' + p.d + '" data-n="' + want + '">⬇ Download for X2D (' + (want === 1 ? '1 tile' : want + '-tile stack') + ')</button>' +
+      '<div class="row btns"><button class="btn small" data-act="plate-stl" data-w="' + p.w + '" data-d="' + p.d + '" title="One tile, for other slicers or printers">STL</button>' +
+      (left ? '<button class="btn small" data-act="plate-mark" data-key="' + esc(p.key) + '" data-n="' + markN + '">Finished printing → mark ' + markN + ' done</button>' : '') + '</div>' +
+      '<button class="link small" data-act="drawer-kit">Keys + whole-drawer kit…</button></div>';
+    return h;
+  }
+  function plateBar(dr) {
+    if (!r05ok() || !platesOf(dr).length) return '';
+    const groups = sizeGroups(dr);
+    const total = groups.reduce((a, g) => a + g.total, 0), done = groups.reduce((a, g) => a + g.done, 0);
+    const kp = keyProgress(dr, platesOf(dr));
+    let h = '<div class="pbar"><div class="pbar-head"><b>Baseplates to print</b><span class="muted">' + done + ' of ' + total + ' done</span>' +
+      '<span class="spacer"></span><button class="btn small" data-act="drawer-kit" title="ZIP with every tile, the keys and a printing guide">Whole drawer kit…</button></div><div class="pbar-rows">';
+    groups.forEach(g => {
+      const left = g.total - g.done, first = g.plates.find(p => !p.printed) || g.plates[0];
+      const pct = Math.round(g.done / g.total * 100);
+      h += '<div class="pbar-row' + (left ? '' : ' done') + '" data-hl="' + g.key + '"><span class="pbar-size">' + g.w + '×' + g.d + '</span>' +
+        '<span class="pbar-cnt"><b>' + g.done + '</b>/' + g.total + (left ? '' : ' ✓') + '</span><span class="pbar-meter"><i style="width:' + pct + '%"></i></span>' +
+        (left ? '<button class="btn small primary" data-act="plate-open" data-key="' + esc(first.key) + '">Print…</button><button class="btn small" data-act="plate-plus" data-size="' + g.key + '" title="Mark one more of this size printed">+1 done</button>' : '<span class="muted small">all printed</span>') + '</div>';
+    });
+    if (kp.qty) h += '<div class="pbar-row keys"><span class="pbar-size">Keys</span><span class="pbar-cnt"><b>' + kp.done + '</b>/' + kp.qty + (kp.done >= kp.qty ? ' ✓' : '') + '</span><span class="pbar-meter"><i style="width:' + Math.round(kp.done / kp.qty * 100) + '%"></i></span>' +
+      '<button class="btn small" data-act="models" data-page="key" title="Connector key files">Get keys…</button><button class="btn small" data-act="key-plus"' + (kp.done >= kp.qty ? ' disabled' : '') + '>+1 done</button></div>';
+    return h + '</div><div class="small muted pbar-tip">Click a size\'s <b>Print…</b> (or any P tile in the grid) to download it, alone or as a stack.</div></div>';
+  }
+  function markPlates(dr, startKey, n) { // mark the chosen tile, then the next unprinted ones of the same size
+    const ref = platesOf(dr).find(p => p.key === startKey);
+    if (!ref) return;
+    const k = sizeKey(ref.w, ref.d);
+    const order = [ref].concat(platesOf(dr).filter(p => p.key !== ref.key && sizeKey(p.w, p.d) === k));
+    const todo = order.filter(p => !p.printed).slice(0, n);
+    if (!todo.length) return;
+    change(() => { todo.forEach(p => { dr.platePrinted[p.key] = true; }); });
+    toast(todo.map(p => 'P' + p.n).join(', ') + ' marked printed');
+  }
+  async function plateDownload(w, d, n, stl) {
+    const M = window.R05;
+    toast('Building the file…', 9000);
+    try {
+      let name, data;
+      if (stl) { name = 'R05-' + w + 'x' + d + '.stl'; data = M.stl(await M.tile(w, d)); }
+      else { name = 'R05-' + w + 'x' + d + (M.internal(w, d) && n > 1 ? '-CENTER-EXPERIMENTAL' : '') + '-SOLID-' + n + 'up-X2D.3mf'; data = await M.stack(w, d, n); }
+      const a = document.createElement('a');
+      a.download = name; a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      toast('Saved ' + name + (stl ? '' : ' — open it in Bambu Studio and slice. When the print is done, hit "mark done".'), 7000);
+    } catch (e) { toast('Could not build the file: ' + e.message, 6000); }
   }
 
   function keyProgress(dr, plates) {
@@ -1288,7 +1370,8 @@
       '<li><b>Place bins.</b> On the right, pick a size (and height) or one of your own parts, then click in the grid. Keep clicking to place more. <b>R</b> rotates, <b>Esc</b> stops. <b>Fill gaps</b> fills every empty spot with the selected size.</li>' +
       '<li><b>Your own designs.</b> <b>Import STL / 3MF</b> (or drop files on the window). The footprint is read from the model; check it and click to place. The tool draws your model&#39;s real shape — from above in the grid, and on all sides in 3D. Pictures stay in this browser and go along in <b>Export</b> files (not in share links).</li>' +
       '<li><b>Labels.</b> Click a bin to select it, type a label. Double-click a bin to jump straight to its label. Drag to move.</li>' +
-      '<li><b>Printing.</b> Striped = not printed yet, solid = printed. Tick bins off in the panel, press <b>P</b>, or use the <b>Print list</b> tab to see what is left per drawer, toolbox, or everything.</li>' +
+      '<li><b>Printing baseplates.</b> Above each drawer, <b>Baseplates to print</b> lists every tile size with how many are done. Hit <b>Print…</b> (or click any P tile in the grid), pick how many tiles go in one print — 1 flat, or a stack that peels apart — and download the X2D file. When the print is done, hit <b>mark done</b> or <b>+1 done</b>. <b>Whole drawer kit</b> grabs everything at once, keys included.</li>' +
+      '<li><b>Printing bins.</b> Striped = not printed yet, solid = printed. Tick bins off in the panel, press <b>P</b>, or use the <b>Print list</b> tab to see what is left per drawer, toolbox, or everything.</li>' +
       '<li><b>Saving.</b> Everything saves in this browser automatically. <b>Export</b> makes a backup file; <b>Share</b> gives a file or link for someone else.</li></ol>',
       [{ label: 'Got it', cls: 'primary', primary: true }]);
   }
@@ -1334,7 +1417,7 @@
           return {name:box.name+' / '+d.name,layout:R05.layout(list),done:keyProgress(d,list).done};
         })).filter(row=>row.layout.groups.length):[];
         return modelLibrary({modal,esc,measured,dr:active,settings:S(),plates,selected,
-          track:active?keyProgress(active,plates):null,drawerMode:act==='drawer-kit'});
+          track:active?keyProgress(active,plates):null,drawerMode:act==='drawer-kit',startPage:el.dataset.page});
       }
       case 'key-plus': case 'key-minus': {
         if(!dr)return;
@@ -1365,6 +1448,12 @@
       case 'fill': return dr && fillGaps(dr);
       case 'clear-drawer': return dr && dr.bins.length && confirmDialog('Clear "' + dr.name + '"?', 'Removes all ' + dr.bins.length + ' bins from this drawer. You can undo this.', 'Clear', () => change(() => { dr.bins = []; ui.sel = null; }));
       case 'deselect': ui.sel = null; return render();
+      case 'stack-n': ui.stackN = +el.dataset.n; return render();
+      case 'plate-open': ui.showPlates = true; ui.tool = null; ui.sel = { type: 'plate', key: el.dataset.key }; ui.stackN = null; return render();
+      case 'plate-dl': return plateDownload(+el.dataset.w, +el.dataset.d, +el.dataset.n, false);
+      case 'plate-stl': return plateDownload(+el.dataset.w, +el.dataset.d, 1, true);
+      case 'plate-mark': return markPlates(dr, el.dataset.key, +el.dataset.n);
+      case 'plate-plus': { const p = dr && platesOf(dr).find(x => !x.printed && sizeKey(x.w, x.d) === el.dataset.size); return p && markPlates(dr, p.key, 1); }
       case 'tab': ui.rightTab = el.dataset.t; return render();
       case 'scope': ui.listScope = el.dataset.s; return render();
       case 'open-group': ui.openGroup = ui.openGroup === el.dataset.g ? null : el.dataset.g; return render();
@@ -1402,12 +1491,19 @@
     }
   }
 
+  // hovering a size in the "Baseplates to print" bar lights up those tiles in the grid
+  document.addEventListener('mouseover', ev => {
+    const row = ev.target.closest && ev.target.closest('[data-hl]');
+    const key = row ? row.dataset.hl : null;
+    $$('#esvg .plate').forEach(g => g.classList.toggle('hl', !!key && g.dataset.size === key));
+  });
   document.addEventListener('change', ev => {
     const el = ev.target;
     const act = el.dataset && el.dataset.act;
     if (!act) return;
     const dr = curDr();
     if (act === 'toggle-plates') { ui.showPlates = el.checked; render(); }
+    else if (act === 'center-tower') { ui.centerTower = el.checked; render(); }
     else if (act === 'hide-done') { ui.hideDone = el.checked; render(); }
     else if (act === 'bin-printed') { const b = selBin(); if (b) change(() => { b.printed = el.checked; }); }
     else if (act === 'plate-printed') change(() => { dr.platePrinted[el.dataset.key] = el.checked; });
