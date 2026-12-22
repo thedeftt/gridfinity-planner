@@ -759,7 +759,7 @@
     h += '</div><div class="small muted stack-info">' + stackInfo(want) + (want > left ? '<br><b>' + (want - left) + ' more than this drawer needs</b> — use them in other drawers with this size.' : '') + '</div>';
     const markN = Math.min(want, left);
     if (window.R05.internal(p.w, p.d)) h += '<label class="check small-check"><input type="checkbox" data-act="center-tower"' + (ui.centerTower ? ' checked' : '') + '> Experimental: stack 6×5 with the tower inside a cell</label>';
-    if (want > 1) h += '<label class="check small-check" title="Break them off before you separate the tiles"><input type="checkbox" data-act="stack-anchors"' + (ui.noAnchors ? '' : ' checked') + '> Corner anchors: snap-off posts that keep the corners flat</label>';
+    if (want > 1) h += '<label class="check small-check" title="Break them off before you separate the tiles"><input type="checkbox" data-act="stack-anchors"' + (ui.anchors ? ' checked' : '') + '> Experimental corner anchors: snap-off posts that keep the corners flat</label>';
     h += '<button class="btn primary wide" data-act="plate-dl" data-w="' + p.w + '" data-d="' + p.d + '" data-n="' + want + '">⬇ Download for X2D (' + (want === 1 ? '1 tile' : want + '-tile stack') + ')</button>' +
       '<div class="row btns"><button class="btn small" data-act="plate-stl" data-w="' + p.w + '" data-d="' + p.d + '" title="One tile, for other slicers or printers">STL</button>' +
       (left ? '<button class="btn small" data-act="plate-mark" data-key="' + esc(p.key) + '" data-n="' + markN + '">Finished printing → mark ' + markN + ' done</button>' : '') + '</div>' +
@@ -800,7 +800,7 @@
     try {
       let name, data;
       if (stl) { name = 'R05-' + w + 'x' + d + '.stl'; data = M.stl(await M.tile(w, d)); }
-      else { name = 'R05-' + w + 'x' + d + (M.internal(w, d) && n > 1 ? '-CENTER-EXPERIMENTAL' : '') + '-SOLID-' + n + 'up' + (n > 1 && !ui.noAnchors ? '-ANCHORS' : '') + '-X2D.3mf'; data = await M.stack(w, d, n, !ui.noAnchors); }
+      else { name = 'R05-' + w + 'x' + d + (M.internal(w, d) && n > 1 ? '-CENTER-EXPERIMENTAL' : '') + '-SOLID-' + n + 'up' + (n > 1 && ui.anchors ? '-ANCHORS' : '') + '-X2D.3mf'; data = await M.stack(w, d, n, !!ui.anchors); }
       const a = document.createElement('a');
       a.download = name; a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
       document.body.appendChild(a); a.click(); a.remove();
@@ -1505,7 +1505,7 @@
     const dr = curDr();
     if (act === 'toggle-plates') { ui.showPlates = el.checked; render(); }
     else if (act === 'center-tower') { ui.centerTower = el.checked; render(); }
-    else if (act === 'stack-anchors') { ui.noAnchors = !el.checked; render(); }
+    else if (act === 'stack-anchors') { ui.anchors = el.checked; render(); }
     else if (act === 'hide-done') { ui.hideDone = el.checked; render(); }
     else if (act === 'bin-printed') { const b = selBin(); if (b) change(() => { b.printed = el.checked; }); }
     else if (act === 'plate-printed') change(() => { dr.platePrinted[el.dataset.key] = el.checked; });

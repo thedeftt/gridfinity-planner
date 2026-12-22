@@ -432,3 +432,4 @@ body.dropping::after { content: "Drop STL / 3MF to import, or a .json plan"; pos
 .stack-pick button.extra:not(.on) { border-style: dashed; color: var(--text-3); }
 .plate-ins { max-height: calc(100% - 24px); overflow-y: auto; }
 .pbar-rows { max-height: 190px; overflow-y: auto; }
+

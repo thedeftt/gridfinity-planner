@@ -17,7 +17,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
         <div id="tile-view"></div>
         <div><div class="grid2"><label class="field">Width<select id="tw">${sizes}</select></label><label class="field">Depth<select id="td">${sizes}</select></label></div>
         <label class="field">Tiles per 3MF<select id="tn">${heights}</select></label>
-        <label class="check small-check" id="anchor-label"><input type="checkbox" id="ta" checked> Corner anchors: snap-off posts that keep the corners flat</label>
+        <label class="check small-check" id="anchor-label"><input type="checkbox" id="ta"> Experimental corner anchors: snap-off posts that keep the corners flat</label>
         <p id="tile-size"></p></div>
       </div>
       <p class="lib-note" id="tile-note"></p>
@@ -39,7 +39,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
       ${valid||measured.length?`<label class="field">Build kit for<select id="target">${valid?'<option value="drawer">'+esc(dr.name)+'</option>':''}${measured.length?'<option value="batch">All measured drawers ('+measured.length+')</option>':''}</select></label><div id="kit-list"></div>
       <div class="grid2"><label class="field">Keys<select id="dm"><option>PETG</option><option>PLA</option><option value="TPU">TPU 95A</option></select></label><label class="field">Fit per side<select id="df"></select></label></div>
       <div class="grid2"><label class="field">Max tiles per plate<select id="dn">${heights}</select></label><label class="field">Include<select id="scope"><option value="all">Entire grid</option><option value="left">Remaining only</option></select></label></div>
-      <label id="center-label"><input type="checkbox" id="dc"> Experimental 6×5 center tower · up to 9</label><label class="check small-check" id="kit-anchor-label"><input type="checkbox" id="da" checked> Corner anchors on stacks: snap-off posts that keep the corners flat</label><p id="kit-note" class="lib-note"></p><div class="lib-row"><b>Baseplates + keys</b><button class="btn primary" data-file="kit">Download ZIP</button></div>
+      <label id="center-label"><input type="checkbox" id="dc"> Experimental 6×5 center tower · up to 9</label><label class="check small-check" id="kit-anchor-label"><input type="checkbox" id="da"> Experimental corner anchors on stacks: snap-off posts that keep the corners flat</label><p id="kit-note" class="lib-note"></p><div class="lib-row"><b>Baseplates + keys</b><button class="btn primary" data-file="kit">Download ZIP</button></div>
       <p class="small muted">Includes full-size STLs, reusable X2D projects and a quantity list. Bins and imported parts are separate. Downloads never mark parts printed.</p>`:`<p class="lib-note">${reason}</p>`}
     </section>
     <p class="lib-foot">3MF projects · Bambu Lab X2D, 0.4 mm, textured PEI. Open as a project and slice. Check for zero sparse infill, at each joint (21/24, then every 23 layers). Use STL for other printers.</p>
