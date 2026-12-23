@@ -23,9 +23,9 @@ browsers use that to load the new files.
 - **Spacers** (`spacers.js`): loose 4.2 mm tall strips for that gap, 0.5 mm total play per direction, split to fit the bed.
   **All around** centers the tiles; **2 sides** puts them back-left with strips on the right and front.
   Tracked apart from the parts count. Included in the drawer kit ZIP unless you untick **Include spacers**.
-- **Connectors**: PETG Fit B (0.05 mm per side, two dots) is the default and physically tested. Fit A was too tight,
-  C is a looser alternative, PLA is harder to insert, TPU is experimental. Recessed dots mark the fit (A 1, B 2, C 3).
-  `tools/keys.py` builds `models/R05/keys.js`; `tools/check.cjs` fails if Fit B stops matching the tested mesh.
+- **Connectors**: PETG Fit B (0.05 mm per side) is the default and physically tested. Fit A was too tight,
+  C is a looser alternative, PLA is harder to insert, TPU is experimental. Keys are unmarked. The test plate places A, B and C left to right.
+  `tools/keys.py` builds `models/R05/keys.js`; `tools/check.cjs` fails if Fit B stops matching the original plain STL.
 - **Stacks**: the 2-high 5×4 stack with four posts beside the tile is physically tested and the default. Other sizes,
   taller stacks and posts inside the corner cells are not.
 - **Add bins** (right): pick a size + height (7 mm units), click to place, keep clicking for more.

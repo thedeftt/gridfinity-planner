@@ -26,13 +26,13 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
     </section>
     <section data-pane="key">
       <div class="lib-grid">
-       <div id="key-view"><svg viewBox="-11 -11 22 22" aria-label="R05 key"><path fill="currentColor" d="M1.38 7.85V1H3.6L5.35 1.62H6.85V-1.62H5.35L3.6 -1H1.38V-7.85H-1.38V-1H-3.6L-5.35 -1.62H-6.85V1.62H-5.35L-3.6 1H-1.38V7.85Z"/><g id="key-dots"></g></svg></div>
+       <div id="key-view"><svg viewBox="-11 -11 22 22" aria-label="R05 key"><path fill="currentColor" d="M1.38 7.85V1H3.6L5.35 1.62H6.85V-1.62H5.35L3.6 -1H1.38V-7.85H-1.38V-1H-3.6L-5.35 -1.62H-6.85V1.62H-5.35L-3.6 1H-1.38V7.85Z"/></svg></div>
        <div><p id="key-pick"></p><label class="field">Quantity per 3MF<input id="kq" type="number" value="1" min="1" max="100"></label><details class="key-adv"><summary>Advanced: material and fit</summary><label class="field">Material<select id="km"><option>PETG</option><option>PLA</option><option value="TPU">TPU 95A</option></select></label>
        <label class="field">Fit per side<select id="kf"></select></label></details></div>
       </div>
       <p class="lib-note" id="key-note"></p>
       <div class="lib-row"><b>Download keys</b>${buttons('key')}</div>
-      <p class="small muted">13.7 × 15.7 × 1.8 mm. STL contains one key per fit. Recessed dots show the fit: 1 = A, 2 = B, 3 = C. Change the fit here, never by scaling the key. Press the flared ends across the seam from underneath.</p>
+      <p class="small muted">13.7 × 15.7 × 1.8 mm. STL contains one key per fit. Change the fit here, never by scaling the key. Press the flared ends across the seam from underneath.</p>
     </section>
     <section data-pane="drawer">
       ${valid||measured.length?`<label class="field">Build kit for<select id="target">${valid?'<option value="drawer">'+esc(dr.name)+'</option>':''}${measured.length?'<option value="batch">All measured drawers ('+measured.length+')</option>':''}</select></label><div id="kit-list"></div>
@@ -61,7 +61,7 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
     const fitName=(mat,i)=>(mat==='TPU'?'TPU 95A':mat)+(i===3?' A/B/C test set':' Fit '+'ABC'[i]);
     const badge=(mat,i)=>M.tested(mat,i)?' <span class="badge ok">Recommended · Physically tested</span>':mat==='TPU'?' <span class="badge">Experimental</span>':'';
     function keyNote(mat,i){
-      if(i===3)return 'One key of each fit. Count the dots to tell them apart.';
+      if(i===3)return 'Unmarked keys. The X2D plate runs A, B, C from left to right when viewed from the front. Keep them separate after printing.';
       const nozzle=mat==='TPU'?'Main nozzle, external feed. ':'Main nozzle. ';
       if(mat==='TPU')return nozzle+'Not tested yet. Fit A has the lightest press fit.';
       const fit=['Too tight in testing (0.00 mm).','Goes in easily and holds well (0.05 mm per side).','Looser alternative (0.10 mm per side).'][i];
@@ -92,7 +92,6 @@ globalThis.modelLibrary = function({startPage,modal,esc,dr,settings,plates,selec
       qty.disabled=num('kf')===3;
       const mat=val('km'), fit=num('kf'), one=M.keyEstimate(mat,Number(qty.value)||0);
       $('#key-pick').innerHTML='<b>'+fitName(mat,fit)+'</b>'+badge(mat,fit);
-      $('#key-dots').innerHTML=[3.5,5.9,-3.5].slice(0,fit===3?0:fit+1).map(y=>'<circle cx="0" cy="'+y+'" r=".69" fill="var(--surface)"/>').join('');
       $('#key-note').textContent=keyNote(mat,fit)+(need?' This drawer needs '+track.qty+', '+need+' to go.':'')+' This plate is about '+one.grams.toFixed(1)+' g'+(one.seconds?' and '+time(one.seconds):'')+'.';
       if(!$('#target'))return;
       const pooled=val('target')==='batch', list=pooled?batch:L;

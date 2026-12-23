@@ -41,11 +41,17 @@ require('../models/R05/profiles.js');require('../models/R05/keys.js');require('.
  for(let w=1;w<=6;w++)for(let d=w;d<=6;d++){if(R05.capacity(w,d,true)<2)continue;
   const m=R05.anchorMesh(w,d,2),x0=w*d===30?128:w===5?137:108,y0=w*d===30?128:w===5&&d===5?109:128,tower=w*d===30||w===5?999:217;
   for(let i=0;i<m.v.length;i+=3){const x=m.v[i]+x0,y=m.v[i+1]+y0;assert(x>=1&&x<=255&&x<tower&&y>=1&&y<=255,[w,d,x,y].join());}}
- // Connectors: Fit B is the exact mesh that was printed and tested (two dots). Update the hash only for a newly tested key.
- {const {v,f}=(a=>{const dv=new DataView(a.buffer,a.byteOffset),v=[],f=[];for(let k=84;k<a.length;k+=50)for(let j=0;j<9;j++){if(j%3===0)f.push(v.length/3);v.push(dv.getFloat32(k+12+4*j,true));}return {v,f};})(R05.key('PETG',1));
- const tri=[];for(let i=0;i<f.length;i+=3){const p=[0,1,2].map(j=>v.slice(3*f[i+j],3*f[i+j]+3).map(n=>(Math.round(n*1e4)/1e4+0).toFixed(4)).join(' ')),s=p.indexOf([...p].sort()[0]);tri.push([p[s],p[(s+1)%3],p[(s+2)%3]].join('|'));}
- assert.equal(require('node:crypto').createHash('sha1').update(tri.sort().join()).digest('hex'),'89d24096c7b207c48a8e4fce623ee929aa36ace3');
- assert.equal(fflate.strFromU8(fflate.unzipSync(R05.keys('PETG',[1]))['3D/3dmodel.model']).match(/transform="([^"]*)"/)[1].split(' ').slice(0,9).join(),'1,0,0,0,1,0,0,0,1');}
+ // Every download uses the unmarked source STL. Pin the tested Fit B profile.
+ for(const mat of Object.keys(R05.fit)){
+  const root=require('node:path').join(__dirname,'../models/R05');
+  const family=mat==='TPU'?'TPU':'R04';
+  const files=fs.readdirSync(root).filter(n=>n.startsWith(family+'-')&&n.endsWith('.stl')).sort();
+  assert.equal(files.length,3);
+  files.forEach((name,i)=>assert.deepEqual(Buffer.from(R05.key(mat,i)),fs.readFileSync(root+'/'+name)));
+ }
+ assert.equal(R05.fit.PETG[1],0.05);
+ assert.equal(require('node:crypto').createHash('sha256').update(R05.key('PETG',1)).digest('hex'),'eb2c5c4d1eaa37876abbbdbe37e14c95d9a2c48df141779e37afbbf8f409810d');
+ assert.equal(fflate.strFromU8(fflate.unzipSync(R05.keys('PETG',[1]))['3D/3dmodel.model']).match(/transform="([^"]*)"/)[1].split(' ').slice(0,9).join(),'1,0,0,0,1,0,0,0,1');
  // Spacers: strips plus tiles fill the drawer with 0.5 mm of play, and every strip fits the bed.
  require('../spacers.js');
  for(const [w,d] of [[1057.3,555.6],[500.1,555],[495.3,391.2],[1057.3,546.6],[251.9,293.9]])for(const corner of [false,true]){

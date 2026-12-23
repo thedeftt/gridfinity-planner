@@ -248,7 +248,7 @@ globalThis.R05 = (() => {
       'Allow to cool, peel separators, then install keys from underneath.',
       'Flat key face toward drawer floor. Flared arms go across the seam.',
       'Keys: '+mat+' '+letter+' / '+fit[mat][index].toFixed(2)+' mm '+(mat==='TPU'?'interference per side. Experimental. Use external 95A feed.':'clearance per side.')+(tested(mat,index)?' Recommended, physically tested.':''),
-      'Dots on the key show the fit: 1 = A, 2 = B, 3 = C. Do not scale keys to change the fit.',
+      'Keys are unmarked. Keep different fits separate. Do not scale keys to change the fit.',
       '',left?'REMAINING ONLY':'FULL GRID'];
     if(!Number.isInteger(max)||max<1||max>10)throw Error('Invalid stack count');
     for(const {w,d,total,left:remaining} of layout.groups){
